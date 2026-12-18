@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Sidebar, ScreenId } from "./components/layout/Sidebar";
 import { Header } from "./components/layout/Header";
 import { DashboardScreen } from "./screens/DashboardScreen";
@@ -33,14 +33,15 @@ function AppContent() {
       const next = !prev;
       try {
         localStorage.setItem("rag_sidebar_collapsed", String(next));
-      } catch {}
+      } catch {
+        // ignore storage errors
+      }
       return next;
     });
   };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't trigger when inside inputs or textareas
       const target = e.target as HTMLElement;
       if (
         target &&
@@ -62,7 +63,7 @@ function AppContent() {
 
   useEffect(() => {
     checkHealth();
-    const interval = setInterval(checkHealth, 5000);
+    const interval = setInterval(checkHealth, 8000);
     return () => clearInterval(interval);
   }, []);
 
@@ -74,14 +75,13 @@ function AppContent() {
       setHostedLlmReady(Boolean(res?.hosted_llm_ready));
       setActiveDemoProvider(res?.active_demo_provider || null);
       setIsBackendHealthy(true);
-    } catch (e) {
+    } catch {
       setIsBackendHealthy(false);
     }
   };
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-slate-50 dark:bg-background text-slate-900 dark:text-slate-100 font-sans selection:bg-cyan-500/20 selection:text-cyan-600 dark:selection:text-cyan-300 transition-colors duration-200">
-      {/* Sticky Full-Width Header (Always displays brand header and page controls) */}
+    <div className="flex flex-col h-[100dvh] overflow-hidden bg-canvas text-ink font-sans selection:bg-accent-soft selection:text-accent">
       <Header
         activeScreen={activeScreen}
         onNavigate={setActiveScreen}
@@ -93,9 +93,7 @@ function AppContent() {
         activeDemoProvider={activeDemoProvider}
       />
 
-      {/* Main Workspace: Collapsible Sidebar Navigation + Screen Content */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Primary Sidebar (Desktop static with collapse, mobile slide-over) */}
         <Sidebar
           activeScreen={activeScreen}
           onSelectScreen={setActiveScreen}
@@ -107,8 +105,7 @@ function AppContent() {
           onToggleCollapse={handleToggleSidebar}
         />
 
-        {/* Scrollable Screen Content Workspace */}
-        <main className="flex-1 overflow-y-auto min-w-0">
+        <main className="flex-1 overflow-y-auto min-w-0 bg-canvas">
           {activeScreen === "dashboard" && <DashboardScreen onNavigate={setActiveScreen} />}
           {activeScreen === "documents" && <DocumentsScreen />}
           {activeScreen === "pipeline-builder" && <PipelineBuilderScreen />}

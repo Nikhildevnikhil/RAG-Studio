@@ -1,22 +1,15 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   Database,
-  Sparkles,
   Download,
   CheckCircle2,
-  AlertCircle,
   AlertTriangle,
-  Edit2,
   Trash2,
   FileCheck,
   ChevronDown,
-  Layers,
-  HelpCircle,
   Plus,
   RefreshCw,
   X,
-  CheckSquare,
-  Square
 } from "lucide-react";
 import { api, API_BASE } from "../services/api";
 import { EvaluationDataset, EvaluationExample } from "../types";
@@ -27,30 +20,27 @@ export const DatasetStudioScreen: React.FC = () => {
   const [currentDataset, setCurrentDataset] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
-  // Deletion state & notifications
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notification, setNotification] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  // Dropdown menu & Batch Delete states
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedForDelete, setSelectedForDelete] = useState<string[]>([]);
   const [showBatchDeleteModal, setShowBatchDeleteModal] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const showNotification = (type: "success" | "error", text: string) => {
-    setNotification({ type, text });
-    setTimeout(() => setNotification(null), 4000);
-  };
-
-  // Generator modal states
   const [showGenModal, setShowGenModal] = useState(false);
   const [genName, setGenName] = useState("Handbook Eval Suite v1");
   const [numQuestions, setNumQuestions] = useState(6);
   const [difficulty, setDifficulty] = useState("medium");
   const [includeUnanswerable, setIncludeUnanswerable] = useState(true);
   const [generating, setGenerating] = useState(false);
+
+  const showNotification = (type: "success" | "error", text: string) => {
+    setNotification({ type, text });
+    setTimeout(() => setNotification(null), 4000);
+  };
 
   useEffect(() => {
     loadDatasets();
@@ -85,7 +75,7 @@ export const DatasetStudioScreen: React.FC = () => {
     try {
       setBatchDeleting(true);
       await api.batchDeleteDatasets(selectedForDelete);
-      showNotification("success", `Successfully deleted ${selectedForDelete.length} dataset(s).`);
+      showNotification("success", `Deleted ${selectedForDelete.length} datasets`);
       setShowBatchDeleteModal(false);
       setSelectedForDelete([]);
       setDropdownOpen(false);
@@ -101,7 +91,7 @@ export const DatasetStudioScreen: React.FC = () => {
       }
     } catch (e: any) {
       console.error(e);
-      showNotification("error", e.message || "Failed to batch delete datasets.");
+      showNotification("error", e.message || "Failed to delete datasets");
     } finally {
       setBatchDeleting(false);
     }
@@ -145,8 +135,9 @@ export const DatasetStudioScreen: React.FC = () => {
       await loadDatasets();
       setSelectedDatasetId(res.dataset_id);
       await loadDatasetDetails(res.dataset_id);
+      showNotification("success", `Generated "${genName}"`);
     } catch (e: any) {
-      alert(e.message || "Failed to generate dataset.");
+      showNotification("error", e.message || "Failed to generate dataset");
     } finally {
       setGenerating(false);
     }
@@ -158,10 +149,10 @@ export const DatasetStudioScreen: React.FC = () => {
       await api.approveDataset(selectedDatasetId);
       await loadDatasetDetails(selectedDatasetId);
       await loadDatasets();
-      showNotification("success", "Dataset version approved successfully.");
+      showNotification("success", "Dataset version approved");
     } catch (e: any) {
       console.error(e);
-      showNotification("error", e.message || "Failed to approve dataset.");
+      showNotification("error", e.message || "Failed to approve dataset");
     }
   };
 
@@ -170,7 +161,7 @@ export const DatasetStudioScreen: React.FC = () => {
     try {
       setDeleting(true);
       await api.deleteDataset(selectedDatasetId);
-      showNotification("success", `Dataset "${currentDataset.name}" was successfully deleted.`);
+      showNotification("success", `Deleted "${currentDataset.name}"`);
       setShowDeleteModal(false);
 
       const list = await api.getDatasets();
@@ -184,7 +175,7 @@ export const DatasetStudioScreen: React.FC = () => {
       }
     } catch (e: any) {
       console.error(e);
-      showNotification("error", e.message || "Failed to delete dataset.");
+      showNotification("error", e.message || "Failed to delete dataset");
     } finally {
       setDeleting(false);
     }
@@ -196,137 +187,141 @@ export const DatasetStudioScreen: React.FC = () => {
   };
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Toast Notification Banner */}
+    <div className="p-6 md:p-8 max-w-[1440px] mx-auto space-y-6 animate-enter">
+      {/* Inline Notification */}
       {notification && (
         <div
-          className={`p-3.5 rounded-xl text-xs font-semibold flex items-center justify-between border shadow-sm ${
+          role="status"
+          className={`px-4 py-3 rounded-lg text-[13px] flex items-center justify-between gap-3 border ${
             notification.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-950/80 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"
-              : "bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-300"
+              ? "bg-[var(--semantic-positive-soft)] border-[var(--semantic-positive-border)] text-positive"
+              : "bg-[var(--semantic-negative-soft)] border-[var(--semantic-negative-border)] text-negative"
           }`}
         >
           <span>{notification.text}</span>
-          <button onClick={() => setNotification(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
-            <X className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={() => setNotification(null)}
+            className="p-1 rounded hover:opacity-75 transition-opacity"
+            aria-label="Dismiss"
+          >
+            <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
         </div>
       )}
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800/80">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            Dataset Studio
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-[28px] sm:text-[32px] font-medium tracking-[-0.02em] leading-[1.15] text-ink">
+            Datasets
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Synthesize grounded evaluation questions across archetypes, inspect gold passages, and version test suites.
+          <p className="text-[14px] text-ink-secondary">
+            Build grounded Q&A suites, inspect gold passages, and export benchmarks
           </p>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button
+            type="button"
             onClick={() => handleExport("json")}
             disabled={!currentDataset}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-300 dark:border-slate-800 flex items-center gap-1.5 disabled:opacity-50 transition-all shadow-sm active:scale-95"
+            className="btn-secondary"
           >
-            <Download className="w-3.5 h-3.5" /> Export JSON
+            <Download className="w-4 h-4 text-ink-muted" strokeWidth={1.5} />
+            JSON
           </button>
           <button
+            type="button"
             onClick={() => handleExport("csv")}
             disabled={!currentDataset}
-            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-300 dark:border-slate-800 flex items-center gap-1.5 disabled:opacity-50 transition-all shadow-sm active:scale-95"
+            className="btn-secondary"
           >
-            <Download className="w-3.5 h-3.5" /> Export CSV
+            <Download className="w-4 h-4 text-ink-muted" strokeWidth={1.5} />
+            CSV
           </button>
           <button
+            type="button"
             onClick={() => setShowGenModal(true)}
-            className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold shadow-md shadow-cyan-500/20 flex items-center gap-2 transition-all active:scale-95"
+            className="btn-primary"
           >
-            <Sparkles className="w-4 h-4" /> Synthesize Dataset
+            <Plus className="w-4 h-4" strokeWidth={1.5} />
+            New dataset
           </button>
         </div>
       </div>
 
-      {/* Dataset Selector & Version Status */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-3">
-          <Database className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
-          <div>
-            <span className="text-xs text-slate-500 dark:text-slate-400 block font-semibold">Active Evaluation Dataset</span>
-            <div className="flex items-center gap-2 mt-1 relative" ref={dropdownRef}>
+      {/* Active Dataset Selector Bar */}
+      <div className="surface-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <Database className="w-4 h-4 text-ink-muted shrink-0" strokeWidth={1.5} />
+          <div className="min-w-0 flex-1">
+            <div className="text-[12px] text-ink-muted mb-1">Active dataset</div>
+            <div className="flex items-center gap-2 relative" ref={dropdownRef}>
               {datasets.length > 0 ? (
                 <>
-                  {/* Dropdown trigger button */}
                   <button
                     type="button"
                     onClick={() => setDropdownOpen((prev) => !prev)}
-                    className="bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-700 rounded-xl px-3.5 py-1.5 text-xs text-slate-900 dark:text-white flex items-center justify-between gap-3 w-full sm:w-auto min-w-[200px] sm:min-w-[260px] max-w-full sm:max-w-[360px] transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
-                    title="Click to view datasets or select multiple for batch deletion"
+                    className="input-field flex items-center justify-between gap-3 w-full sm:w-auto sm:min-w-[260px] max-w-[380px] text-left"
                   >
-                    <span className="truncate text-left font-semibold">
+                    <span className="truncate font-medium">
                       {currentDataset?.name
-                        ? `${currentDataset.name} (${currentDataset.example_count || currentDataset.examples?.length || 0} questions)`
-                        : "Select Evaluation Dataset"}
+                        ? `${currentDataset.name} (${currentDataset.example_count || currentDataset.examples?.length || 0})`
+                        : "Select dataset"}
                     </span>
                     <ChevronDown
-                      className={`w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0 transition-transform duration-200 ${
-                        dropdownOpen ? "rotate-180 text-cyan-600 dark:text-cyan-400" : ""
+                      className={`w-4 h-4 text-ink-muted shrink-0 transition-transform duration-150 ${
+                        dropdownOpen ? "rotate-180" : ""
                       }`}
+                      strokeWidth={1.5}
                     />
                   </button>
 
-                  {/* Dropdown Menu Popup with Checkboxes */}
                   {dropdownOpen && (
-                    <div className="absolute left-0 top-full mt-2 w-96 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-50 overflow-hidden animate-fade-in divide-y divide-slate-100 dark:divide-slate-800/60">
-                      {/* Top Action Bar */}
-                      <div className="p-3 bg-slate-50 dark:bg-slate-900/70 flex items-center justify-between gap-2 text-xs">
-                        <label className="flex items-center gap-2 cursor-pointer select-none text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-semibold">
+                    <div className="absolute left-0 top-full mt-2 w-80 sm:w-96 popover-panel z-50 overflow-hidden divide-y divide-hairline animate-fade-in">
+                      <div className="px-3 py-2.5 bg-raised/50 flex items-center justify-between gap-2 text-[12px]">
+                        <label className="flex items-center gap-2 cursor-pointer select-none text-ink-secondary hover:text-ink">
                           <input
                             type="checkbox"
                             checked={datasets.length > 0 && selectedForDelete.length === datasets.length}
                             onChange={handleSelectAll}
-                            className="w-3.5 h-3.5 rounded border-slate-300 bg-white dark:bg-slate-900 text-cyan-600 accent-cyan-600 cursor-pointer"
+                            className="w-3.5 h-3.5 rounded cursor-pointer"
                           />
                           <span>
                             {selectedForDelete.length === datasets.length
-                              ? "Deselect All"
-                              : `Select All (${datasets.length})`}
+                              ? "Deselect all"
+                              : `Select all (${datasets.length})`}
                           </span>
                         </label>
-
                         {selectedForDelete.length > 0 && (
                           <button
                             type="button"
                             onClick={() => setShowBatchDeleteModal(true)}
-                            className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-semibold flex items-center gap-1.5 shadow-md shadow-rose-600/20 transition-all"
-                            title="Delete all selected datasets"
+                            className="btn-danger !h-7 !px-2.5 !text-[12px]"
                           >
-                            <Trash2 className="w-3 h-3" />
-                            <span>Delete Selected ({selectedForDelete.length})</span>
+                            Delete ({selectedForDelete.length})
                           </button>
                         )}
                       </div>
 
-                      {/* Items List */}
-                      <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-900/80 p-1">
+                      <div className="max-h-64 overflow-y-auto p-1.5 space-y-0.5">
                         {datasets.map((d) => {
                           const isCurrent = d.id === selectedDatasetId;
                           const isChecked = selectedForDelete.includes(d.id);
-
                           return (
                             <div
                               key={d.id}
-                              className={`group flex items-center justify-between gap-2.5 p-2.5 rounded-xl transition-all cursor-pointer ${
-                                isCurrent
-                                  ? "bg-cyan-50 dark:bg-cyan-950/30 text-slate-900 dark:text-white border border-cyan-200 dark:border-cyan-500/20"
-                                  : "hover:bg-slate-50 dark:hover:bg-slate-900/80 text-slate-700 dark:text-slate-300"
-                              }`}
                               onClick={() => {
                                 setSelectedDatasetId(d.id);
                                 loadDatasetDetails(d.id);
                                 setDropdownOpen(false);
                               }}
+                              className={`group flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg cursor-pointer transition-colors ${
+                                isCurrent
+                                  ? "bg-raised text-ink"
+                                  : "hover:bg-raised/60 text-ink-secondary"
+                              }`}
                             >
                               <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                 <input
@@ -337,29 +332,22 @@ export const DatasetStudioScreen: React.FC = () => {
                                     toggleSelectForDelete(d.id);
                                   }}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="w-3.5 h-3.5 rounded border-slate-300 bg-white dark:bg-slate-900 text-cyan-600 accent-cyan-600 cursor-pointer shrink-0"
+                                  className="w-3.5 h-3.5 rounded cursor-pointer shrink-0"
                                 />
                                 <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="font-semibold text-xs truncate">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[13px] font-medium truncate text-ink">
                                       {d.name}
                                     </span>
                                     {isCurrent && (
-                                      <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-700/50">
-                                        Active
-                                      </span>
+                                      <span className="citation-tag shrink-0">Active</span>
                                     )}
                                   </div>
-                                  <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-0.5 flex items-center gap-2">
-                                    <span>{d.example_count} questions</span>
-                                    <span>•</span>
-                                    <span className={d.is_approved ? "text-emerald-600 dark:text-emerald-400 font-medium" : "text-amber-600 dark:text-amber-400 font-medium"}>
-                                      {d.is_approved ? "Approved" : "Draft"}
-                                    </span>
+                                  <div className="text-[11px] font-mono tabular-nums text-ink-muted mt-0.5">
+                                    {d.example_count} questions · {d.is_approved ? "Approved" : "Draft"}
                                   </div>
                                 </div>
                               </div>
-
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -368,38 +356,21 @@ export const DatasetStudioScreen: React.FC = () => {
                                   loadDatasetDetails(d.id);
                                   setShowDeleteModal(true);
                                 }}
-                                className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-all shrink-0"
-                                title="Delete this dataset"
+                                className="opacity-0 group-hover:opacity-100 p-1.5 rounded-md text-ink-muted hover:text-negative hover:bg-[var(--semantic-negative-soft)] transition-opacity shrink-0"
+                                aria-label={`Delete ${d.name}`}
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                               </button>
                             </div>
                           );
                         })}
                       </div>
-
-                      {/* Footer Hint */}
-                      <div className="p-2 bg-slate-50 dark:bg-slate-950/80 text-[10px] text-slate-500 dark:text-slate-400 font-mono text-center">
-                        Select checkboxes to batch delete • Click item to switch active
-                      </div>
                     </div>
-                  )}
-
-                  {/* Quick single-item delete icon button */}
-                  {currentDataset && (
-                    <button
-                      type="button"
-                      onClick={() => setShowDeleteModal(true)}
-                      className="p-1.5 rounded-lg bg-white dark:bg-slate-950 hover:bg-rose-50 text-slate-500 hover:text-rose-600 dark:hover:bg-rose-950 dark:hover:text-rose-400 border border-slate-300 dark:border-slate-800 transition-colors shadow-sm"
-                      title="Delete active dataset"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
                   )}
                 </>
               ) : (
-                <span className="text-xs text-slate-500 font-mono italic">
-                  No evaluation datasets found.
+                <span className="text-[13px] text-ink-muted">
+                  {loading ? "Loading..." : "No datasets yet"}
                 </span>
               )}
             </div>
@@ -407,234 +378,221 @@ export const DatasetStudioScreen: React.FC = () => {
         </div>
 
         {currentDataset && (
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="text-xs text-slate-600 dark:text-slate-400 font-mono">
-              Status:{" "}
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <span
+              className={`status-pill ${
+                currentDataset.is_approved ? "status-pill-positive" : "status-pill-warning"
+              }`}
+            >
               {currentDataset.is_approved ? (
-                <span className="text-emerald-600 dark:text-emerald-400 font-semibold inline-flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Approved
-                </span>
+                <>
+                  <CheckCircle2 className="w-3 h-3" strokeWidth={1.5} />
+                  Approved
+                </>
               ) : (
-                <span className="text-amber-600 dark:text-amber-400 font-semibold inline-flex items-center gap-1">
-                  Draft / Needs Review
-                </span>
+                "Draft"
               )}
-            </div>
+            </span>
 
             {!currentDataset.is_approved && (
-              <button
-                onClick={handleApprove}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:hover:bg-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 shadow-sm"
-              >
-                <FileCheck className="w-3.5 h-3.5" /> Approve Version
+              <button type="button" onClick={handleApprove} className="btn-secondary !h-8 !px-3">
+                <FileCheck className="w-3.5 h-3.5 text-ink-muted" strokeWidth={1.5} />
+                Approve
               </button>
             )}
 
             <button
+              type="button"
               onClick={() => setShowDeleteModal(true)}
-              className="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 dark:bg-slate-900 dark:hover:bg-rose-950 dark:hover:text-rose-400 border border-slate-300 dark:border-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm active:scale-95"
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-negative hover:bg-[var(--semantic-negative-soft)] transition-colors"
               title="Delete dataset"
+              aria-label="Delete dataset"
             >
-              <Trash2 className="w-3.5 h-3.5" /> Delete Dataset
+              <Trash2 className="w-4 h-4" strokeWidth={1.5} />
             </button>
           </div>
         )}
       </div>
 
       {/* Examples Table */}
-      <div className="double-bezel">
-        <div className="double-bezel-inner overflow-hidden shadow-sm">
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 font-mono">
-              Evaluation Examples ({currentDataset?.examples?.length || 0})
-            </h3>
-            <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">Includes Gold Passage ID & Ground Truth</span>
-          </div>
+      <div className="surface-card overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-hairline flex items-center justify-between gap-2">
+          <h2 className="text-[14px] font-medium text-ink">
+            Examples{" "}
+            <span className="font-mono text-[12px] text-ink-muted tabular-nums ml-1">
+              {currentDataset?.examples?.length || 0}
+            </span>
+          </h2>
+          <span className="text-[12px] text-ink-muted">Gold passages and reference answers</span>
+        </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-100 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 uppercase font-mono tracking-wider">
-                <tr>
-                  <th className="py-3 px-4 font-semibold">Type</th>
-                  <th className="py-3 px-4 font-semibold">Evaluation Question</th>
-                  <th className="py-3 px-4 font-semibold">Reference Ground Truth</th>
-                  <th className="py-3 px-4 font-semibold">Difficulty</th>
-                  <th className="py-3 px-4 font-semibold">Gold Passage ID</th>
-                  <th className="py-3 px-4 font-semibold text-right">Answerable</th>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-hairline text-[12px] text-ink-muted">
+                <th className="py-2.5 px-5 font-normal">Type</th>
+                <th className="py-2.5 px-4 font-normal">Question</th>
+                <th className="py-2.5 px-4 font-normal">Reference answer</th>
+                <th className="py-2.5 px-4 font-normal">Difficulty</th>
+                <th className="py-2.5 px-4 font-normal">Passage</th>
+                <th className="py-2.5 px-5 font-normal text-right">Answerable</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-hairline text-[13px]">
+              {currentDataset?.examples?.map((ex: EvaluationExample) => (
+                <tr key={ex.id} className="hover:bg-raised/40 transition-colors duration-150">
+                  <td className="py-3 px-5">
+                    <span className="status-pill">{ex.question_type}</span>
+                  </td>
+                  <td className="py-3 px-4 font-medium text-ink max-w-sm">
+                    {ex.question}
+                  </td>
+                  <td className="py-3 px-4 text-ink-secondary font-mono text-[12px] max-w-xs truncate">
+                    {ex.reference_answer}
+                  </td>
+                  <td className="py-3 px-4 font-mono text-[12px] text-ink-muted">
+                    {ex.difficulty}
+                  </td>
+                  <td className="py-3 px-4 font-mono text-[12px] text-accent truncate max-w-[140px]">
+                    {ex.relevant_chunk_ids?.[0] || "—"}
+                  </td>
+                  <td className="py-3 px-5 text-right">
+                    <span
+                      className={`status-pill ${
+                        ex.answerable ? "status-pill-positive" : "status-pill-warning"
+                      }`}
+                    >
+                      {ex.answerable ? "Yes" : "Abstention"}
+                    </span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/60 text-slate-700 dark:text-slate-300">
-                {currentDataset?.examples?.map((ex: EvaluationExample) => (
-                  <tr key={ex.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/30 transition-colors">
-                    <td className="py-3.5 px-4 font-mono">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                        {ex.question_type}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-4 font-semibold text-slate-900 dark:text-white max-w-sm">
-                      {ex.question}
-                    </td>
-                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 font-mono text-[11px] max-w-xs truncate">
-                      {ex.reference_answer}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-400 uppercase text-[10px] font-semibold">
-                      {ex.difficulty}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono text-cyan-700 dark:text-cyan-400 text-[10px] truncate max-w-[120px] font-semibold">
-                      {ex.relevant_chunk_ids?.[0] || "None (Unanswerable)"}
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
-                          ex.answerable
-                            ? "bg-emerald-50 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800/40"
-                            : "bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800/40"
-                        }`}
-                      >
-                        {ex.answerable ? "Yes" : "Abstention Test"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-                {(!currentDataset?.examples || currentDataset.examples.length === 0) && (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-400 dark:text-slate-500">
-                      No evaluation examples in this dataset. Click "Synthesize Dataset" to generate questions.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+              ))}
+              {(!currentDataset?.examples || currentDataset.examples.length === 0) && (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-[13px] text-ink-muted">
+                    No examples in this dataset. Create a dataset to synthesize questions
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
       {/* Synthesis Modal */}
       {showGenModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-              <h3 className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-                Synthesize Evaluation Dataset
-              </h3>
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in">
+          <div className="w-full max-w-lg popover-panel p-6 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-hairline">
+              <h2 className="text-[16px] font-medium text-ink">New synthetic dataset</h2>
               <button
+                type="button"
                 onClick={() => setShowGenModal(false)}
-                className="text-slate-400 hover:text-slate-700 dark:hover:text-white text-sm"
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-raised transition-colors"
+                aria-label="Close modal"
               >
-                ✕
+                <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
 
-            <div className="space-y-4 text-xs">
+            <div className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-slate-700 dark:text-slate-300 font-semibold">Dataset Name</label>
+                <label htmlFor="ds-name" className="text-[13px] text-ink-secondary block">
+                  Name
+                </label>
                 <input
+                  id="ds-name"
                   type="text"
                   value={genName}
                   onChange={(e) => setGenName(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+                  className="input-field w-full"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-slate-700 dark:text-slate-300 font-semibold">Number of Questions</label>
+                  <label htmlFor="ds-count" className="text-[13px] text-ink-secondary block">
+                    Questions
+                  </label>
                   <input
+                    id="ds-count"
                     type="number"
                     min="2"
                     max="30"
                     value={numQuestions}
                     onChange={(e) => setNumQuestions(Number(e.target.value))}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+                    className="input-field w-full font-mono tabular-nums"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-slate-700 dark:text-slate-300 font-semibold">Difficulty</label>
+                  <label htmlFor="ds-diff" className="text-[13px] text-ink-secondary block">
+                    Difficulty
+                  </label>
                   <select
+                    id="ds-diff"
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+                    className="input-field w-full"
                   >
-                    <option value="easy">Easy (Direct factual lookup)</option>
-                    <option value="medium">Medium (Synthesized conceptual)</option>
-                    <option value="hard">Hard (Multi-hop inference)</option>
+                    <option value="easy">Easy (direct lookup)</option>
+                    <option value="medium">Medium (synthesis)</option>
+                    <option value="hard">Hard (multi-hop)</option>
                   </select>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 pt-2">
+              <label className="flex items-center gap-2.5 pt-1 text-[13px] text-ink-secondary cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  id="unans"
                   checked={includeUnanswerable}
                   onChange={(e) => setIncludeUnanswerable(e.target.checked)}
-                  className="accent-cyan-600 rounded cursor-pointer"
+                  className="w-4 h-4 rounded cursor-pointer"
                 />
-                <label htmlFor="unans" className="text-slate-700 dark:text-slate-300 cursor-pointer font-medium">
-                  Include unanswerable edge cases to test system abstention quality
-                </label>
-              </div>
+                <span>Include unanswerable questions for abstention checks</span>
+              </label>
             </div>
 
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-3">
-              <button
-                onClick={() => setShowGenModal(false)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 text-slate-700 dark:text-slate-300 text-xs font-semibold"
-              >
+            <div className="pt-4 border-t border-hairline flex justify-end gap-2">
+              <button type="button" onClick={() => setShowGenModal(false)} className="btn-secondary">
                 Cancel
               </button>
-              <button
-                onClick={handleGenerate}
-                disabled={generating}
-                className="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold disabled:opacity-50 flex items-center gap-2 shadow-md shadow-cyan-500/20 active:scale-95"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                {generating ? "Synthesizing Examples..." : "Generate Dataset"}
+              <button type="button" onClick={handleGenerate} disabled={generating} className="btn-primary">
+                {generating ? "Generating..." : "Generate dataset"}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* Single Delete Modal */}
       {showDeleteModal && currentDataset && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-              <AlertTriangle className="w-6 h-6" />
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in">
+          <div className="w-full max-w-md popover-panel p-6 space-y-5">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-negative shrink-0 mt-0.5" strokeWidth={1.5} />
+              <div className="space-y-1">
+                <h2 className="text-[16px] font-medium text-ink">Delete dataset</h2>
+                <p className="text-[13px] text-ink-secondary leading-relaxed">
+                  Permanently remove <span className="font-mono text-ink">{currentDataset.name}</span>, all{" "}
+                  <span className="font-mono tabular-nums text-ink">
+                    {currentDataset.examples?.length || currentDataset.example_count || 0}
+                  </span>{" "}
+                  questions, and linked evaluation runs.
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Delete Evaluation Dataset</h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
-                Are you sure you want to permanently delete dataset{" "}
-                <span className="font-mono text-slate-900 dark:text-white font-semibold">{currentDataset.name}</span>?
-                This will delete all <span className="text-cyan-600 dark:text-cyan-400 font-mono font-medium">{currentDataset.examples?.length || currentDataset.example_count || 0} evaluation question(s)</span> and purge any associated evaluation benchmark runs.
-              </p>
-            </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
-              <button
-                onClick={() => setShowDeleteModal(false)}
-                disabled={deleting}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-slate-800"
-              >
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
+              <button type="button" onClick={() => setShowDeleteModal(false)} disabled={deleting} className="btn-secondary">
                 Cancel
               </button>
-              <button
-                onClick={handleDeleteDataset}
-                disabled={deleting}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-rose-600/20 disabled:opacity-50 transition-all active:scale-95"
-              >
+              <button type="button" onClick={handleDeleteDataset} disabled={deleting} className="btn-danger">
                 {deleting ? (
                   <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    Deleting Dataset...
+                    <RefreshCw className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                    Deleting...
                   </>
                 ) : (
-                  <>
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Delete Permanently
-                  </>
+                  "Delete dataset"
                 )}
               </button>
             </div>
@@ -642,55 +600,39 @@ export const DatasetStudioScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Batch Delete Confirmation Modal */}
+      {/* Batch Delete Modal */}
       {showBatchDeleteModal && selectedForDelete.length > 0 && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-              <AlertTriangle className="w-6 h-6" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Batch Delete Datasets</h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
-                Are you sure you want to permanently delete{" "}
-                <span className="font-mono text-rose-600 dark:text-rose-400 font-bold">{selectedForDelete.length}</span> selected dataset(s)?
-                This action is irreversible and will purge all underlying evaluation questions and associated test run benchmark results.
-              </p>
-              <div className="mt-3 max-h-32 overflow-y-auto space-y-1 p-2 bg-slate-50 dark:bg-zinc-900/60 rounded-xl border border-slate-200 dark:border-zinc-800/80">
-                {datasets
-                  .filter((d) => selectedForDelete.includes(d.id))
-                  .map((d) => (
-                    <div key={d.id} className="text-[11px] text-slate-700 dark:text-zinc-300 flex items-center justify-between font-mono">
-                      <span className="truncate">{d.name}</span>
-                      <span className="font-mono text-[10px] text-slate-400 dark:text-zinc-500">{d.example_count} questions</span>
-                    </div>
-                  ))}
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4 animate-fade-in">
+          <div className="w-full max-w-md popover-panel p-6 space-y-5">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-negative shrink-0 mt-0.5" strokeWidth={1.5} />
+              <div className="space-y-1">
+                <h2 className="text-[16px] font-medium text-ink">
+                  Delete {selectedForDelete.length} datasets
+                </h2>
+                <p className="text-[13px] text-ink-secondary leading-relaxed">
+                  This removes all selected questions and their linked evaluation runs.
+                </p>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800/80">
-              <button
-                onClick={() => setShowBatchDeleteModal(false)}
-                disabled={batchDeleting}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-slate-800"
-              >
+
+            <div className="max-h-32 overflow-y-auto space-y-1.5 p-3 surface-raised">
+              {datasets
+                .filter((d) => selectedForDelete.includes(d.id))
+                .map((d) => (
+                  <div key={d.id} className="text-[12px] flex items-center justify-between gap-2 font-mono">
+                    <span className="truncate text-ink">{d.name}</span>
+                    <span className="text-ink-muted tabular-nums shrink-0">{d.example_count}</span>
+                  </div>
+                ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
+              <button type="button" onClick={() => setShowBatchDeleteModal(false)} disabled={batchDeleting} className="btn-secondary">
                 Cancel
               </button>
-              <button
-                onClick={handleBatchDelete}
-                disabled={batchDeleting}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-rose-600/20 disabled:opacity-50 transition-all active:scale-95"
-              >
-                {batchDeleting ? (
-                  <>
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    Deleting ({selectedForDelete.length})...
-                  </>
-                ) : (
-                  <>
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Delete {selectedForDelete.length} Dataset(s)
-                  </>
-                )}
+              <button type="button" onClick={handleBatchDelete} disabled={batchDeleting} className="btn-danger">
+                {batchDeleting ? "Deleting..." : `Delete ${selectedForDelete.length} datasets`}
               </button>
             </div>
           </div>

@@ -1,17 +1,38 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import { ArrowRight } from "lucide-react";
 import {
-  GitCompare,
-  ArrowRight,
-  TrendingUp,
-  TrendingDown,
-  Layers,
-  Activity,
-  CheckCircle2,
-  Clock,
-  Sparkles
-} from "lucide-react";
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts";
 import { api } from "../services/api";
 import { EvaluationRun } from "../types";
+
+const RETRIEVAL_KEYS = [
+  { key: "precision_at_k", label: "Precision@K", short: "P@K" },
+  { key: "recall_at_k", label: "Recall@K", short: "R@K" },
+  { key: "f1_at_k", label: "F1@K", short: "F1@K" },
+  { key: "hit_rate_at_k", label: "Hit Rate@K", short: "Hit@K" },
+  { key: "mrr", label: "MRR", short: "MRR" },
+  { key: "ndcg_at_k", label: "nDCG@K", short: "nDCG" },
+];
+
+const JUDGE_KEYS = [
+  { key: "correctness", label: "Correctness" },
+  { key: "completeness", label: "Completeness" },
+  { key: "faithfulness", label: "Faithfulness" },
+  { key: "groundedness", label: "Groundedness" },
+  { key: "answer_relevance", label: "Answer relevance" },
+  { key: "citation_correctness", label: "Citation correctness" },
+];
+
+function round(val: number, decimals: number) {
+  return Number(Math.round(Number(val + "e" + decimals)) + "e-" + decimals);
+}
 
 export const ExperimentsScreen: React.FC = () => {
   const [runs, setRuns] = useState<EvaluationRun[]>([]);
@@ -52,12 +73,9 @@ export const ExperimentsScreen: React.FC = () => {
   };
 
   const handleToggleRun = (id: string) => {
-    let next: string[];
-    if (selectedRunIds.includes(id)) {
-      next = selectedRunIds.filter((x) => x !== id);
-    } else {
-      next = [...selectedRunIds, id];
-    }
+    const next = selectedRunIds.includes(id)
+      ? selectedRunIds.filter((x) => x !== id)
+      : [...selectedRunIds, id];
     setSelectedRunIds(next);
     if (next.length >= 2) {
       compareRuns(next);
@@ -69,202 +87,317 @@ export const ExperimentsScreen: React.FC = () => {
   const expA = comparison?.experiments?.[0];
   const expB = comparison?.experiments?.[1];
 
-  const renderDelta = (valA: number = 0, valB: number = 0, invert = false) => {
-    const diff = round(valB - valA, 2);
-    if (diff === 0) return <span className="text-slate-400 dark:text-zinc-500 font-mono text-[10px]">0%</span>;
-    const isPositive = invert ? diff < 0 : diff > 0;
+  const chartData = useMemo(() => {
+    if (!expA || !expB) return [];
+    return RETRIEVAL_KEYS.map((item) => ({
+      name: item.short,
+      fullLabel: item.label,
+      baseline: Number(expA.retrieval_metrics?.[item.key] ?? 0),
+      candidate: Number(expB.retrieval_metrics?.[item.key] ?? 0),
+    }));
+  }, [expA, expB]);
+
+  const renderDelta = (valA = 0, valB = 0) => {
+    const diff = round(valB - valA, 1);
+    if (diff === 0) {
+      return <span className="font-mono text-[12px] tabular-nums text-ink-muted">0.0%</span>;
+    }
     return (
       <span
-        className={`font-mono text-[10px] font-bold inline-flex items-center gap-0.5 ${
-          isPositive ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+        className={`font-mono text-[12px] font-medium tabular-nums ${
+          diff > 0 ? "text-positive" : "text-negative"
         }`}
       >
-        {diff > 0 ? `+${diff}%` : `${diff}%`}
+        {diff > 0 ? `+${diff.toFixed(1)}%` : `${diff.toFixed(1)}%`}
       </span>
     );
   };
 
-  function round(val: number, decimals: number) {
-    return Number(Math.round(Number(val + "e" + decimals)) + "e-" + decimals);
-  }
-
   return (
-    <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-6 sm:space-y-8">
+    <div className="p-6 md:p-8 max-w-[1440px] mx-auto space-y-6 animate-enter">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800/80">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            Experiment Comparison & Regression Studio
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Side-by-side differential analysis of 2+ pipeline architectures tested on identical evaluation datasets.
-          </p>
-        </div>
+      <div className="space-y-1">
+        <h1 className="text-[28px] sm:text-[32px] font-medium tracking-[-0.02em] leading-[1.15] text-ink">
+          Experiments
+        </h1>
+        <p className="text-[14px] text-ink-secondary">
+          Compare two or more evaluation runs side by side for regressions
+        </p>
       </div>
 
-      {/* Select Experiments to Compare */}
-      <div className="double-bezel">
-        <div className="double-bezel-inner p-4 sm:p-5 space-y-3">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-zinc-400 font-mono">
-            <span>Select Benchmark Runs to Compare (Select 2+)</span>
-            <span className="text-cyan-600 dark:text-cyan-400">{selectedRunIds.length} Selected</span>
-          </div>
+      {/* Run Selection */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between text-[13px]">
+          <span className="font-medium text-ink">Evaluation runs</span>
+          <span className="font-mono text-[12px] tabular-nums text-ink-muted">
+            {selectedRunIds.length} selected
+          </span>
+        </div>
 
+        {runs.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {runs.map((r) => {
               const isChecked = selectedRunIds.includes(r.id);
-              const score = r.aggregate_scores?.overall_judge_score ?? "—";
+              const score = r.aggregate_scores?.overall_judge_score;
+              const selIdx = selectedRunIds.indexOf(r.id);
               return (
-                <div
+                <button
                   key={r.id}
+                  type="button"
                   onClick={() => handleToggleRun(r.id)}
-                  className={`p-3 rounded-xl border cursor-pointer text-xs transition-all flex items-center justify-between ${
+                  className={`p-4 rounded-xl border text-left transition-[background-color,border-color] duration-150 flex items-center justify-between gap-3 ${
                     isChecked
-                      ? "bg-cyan-50 dark:bg-zinc-800/90 border-cyan-400 dark:border-cyan-500/80 shadow-md shadow-cyan-500/10 text-slate-900 dark:text-white"
-                      : "bg-white dark:bg-zinc-900/40 border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700"
+                      ? "bg-accent-soft border-accent-border"
+                      : "bg-surface border-hairline hover:border-hairline-strong hover:bg-raised/40"
                   }`}
                 >
-                  <div className="truncate max-w-[200px]">
-                    <span className="font-bold text-slate-900 dark:text-white block truncate">{r.name}</span>
-                    <span className="text-[10px] text-slate-500 dark:text-zinc-500">{r.total_queries} queries</span>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-medium text-ink truncate">{r.name}</div>
+                    <div className="text-[12px] font-mono tabular-nums text-ink-muted mt-0.5">
+                      {r.total_queries} queries
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold block">{score !== "—" ? `${score}%` : "—"}</span>
-                    <span className="text-[9px] uppercase font-mono text-slate-400 dark:text-zinc-500 font-semibold">{isChecked ? "Comparing" : "Select"}</span>
+                  <div className="text-right shrink-0">
+                    <div
+                      className={`font-mono text-[14px] font-medium tabular-nums ${
+                        isChecked ? "text-accent" : "text-ink"
+                      }`}
+                    >
+                      {score !== undefined && score !== null ? `${Number(score).toFixed(1)}%` : "—"}
+                    </div>
+                    <div className="text-[11px] font-mono text-ink-muted mt-0.5">
+                      {selIdx === 0 ? "Baseline" : selIdx === 1 ? "Candidate" : isChecked ? "Selected" : "Select"}
+                    </div>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
-        </div>
-      </div>
-
-      {/* Side-by-Side Differential Matrix */}
-      {comparison && expA && expB ? (
-        <div className="space-y-6">
-          {/* Architecture Specs Diff */}
-          <div className="double-bezel">
-            <div className="double-bezel-inner overflow-hidden shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-100 dark:bg-zinc-900/60 border-b border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 uppercase font-mono tracking-wider">
-                    <tr>
-                      <th className="py-3 px-4 font-semibold">Architecture Dimension</th>
-                      <th className="py-3 px-4 font-semibold text-cyan-600 dark:text-cyan-400">Baseline (Run A)</th>
-                      <th className="py-3 px-4 font-semibold text-indigo-600 dark:text-indigo-400">Candidate (Run B)</th>
-                      <th className="py-3 px-4 font-semibold text-right">Delta / Variance</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200/70 dark:divide-zinc-800/60 text-slate-700 dark:text-zinc-300">
-                    <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">Pipeline Name</td>
-                      <td className="py-3 px-4 font-mono text-slate-700 dark:text-zinc-300 font-medium">{expA.pipeline_name}</td>
-                      <td className="py-3 px-4 font-mono text-slate-700 dark:text-zinc-300 font-medium">{expB.pipeline_name}</td>
-                      <td className="py-3 px-4 font-mono text-right text-slate-400 dark:text-zinc-500">—</td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">Chunking Strategy</td>
-                      <td className="py-3 px-4 font-mono text-slate-700 dark:text-zinc-300 font-medium">{expA.chunking_strategy}</td>
-                      <td className="py-3 px-4 font-mono text-slate-700 dark:text-zinc-300 font-medium">{expB.chunking_strategy}</td>
-                      <td className="py-3 px-4 font-mono text-right text-slate-500 dark:text-zinc-400">
-                        {expA.chunking_strategy === expB.chunking_strategy ? "Identical" : "Variant"}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">Retrieval Mode</td>
-                      <td className="py-3 px-4 font-mono text-slate-700 dark:text-zinc-300 font-medium">{expA.retrieval_mode}</td>
-                      <td className="py-3 px-4 font-mono text-slate-700 dark:text-zinc-300 font-medium">{expB.retrieval_mode}</td>
-                      <td className="py-3 px-4 font-mono text-right text-slate-500 dark:text-zinc-400">
-                        {expA.retrieval_mode === expB.retrieval_mode ? "Identical" : "Variant"}
-                      </td>
-                    </tr>
-                    <tr>
-                      <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">Overall Judge Quality</td>
-                      <td className="py-3 px-4 font-mono text-cyan-600 dark:text-cyan-400 font-bold">{expA.overall_judge_score}%</td>
-                      <td className="py-3 px-4 font-mono text-indigo-600 dark:text-indigo-400 font-bold">{expB.overall_judge_score}%</td>
-                      <td className="py-3 px-4 font-mono text-right font-bold">
-                        {renderDelta(expA.overall_judge_score, expB.overall_judge_score)}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+        ) : (
+          <div className="surface-card p-10 text-center text-[13px] text-ink-muted">
+            No evaluation runs recorded yet
           </div>
+        )}
+      </section>
 
-          {/* Metric-by-Metric Differential Table */}
-          <div className="double-bezel">
-            <div className="double-bezel-inner p-6 space-y-4">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-                Retrieval & Generation Quality Deltas
-              </h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Retrieval Metrics Diff */}
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3 shadow-sm">
-                  <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400 block font-mono uppercase">
-                    Retrieval Ranking Metrics
-                  </span>
-                  {[
-                    "precision_at_k",
-                    "recall_at_k",
-                    "f1_at_k",
-                    "hit_rate_at_k",
-                    "mrr",
-                    "ndcg_at_k",
-                  ].map((m) => {
-                    const valA = expA.retrieval_metrics?.[m] ?? 0;
-                    const valB = expB.retrieval_metrics?.[m] ?? 0;
-                    return (
-                      <div key={m} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-200/60 dark:border-zinc-800/40">
-                        <span className="font-mono text-slate-600 dark:text-zinc-400 uppercase text-[11px] font-medium">{m}</span>
-                        <div className="flex items-center gap-3 font-mono">
-                          <span className="text-slate-600 dark:text-zinc-300 font-medium">{valA}%</span>
-                          <ArrowRight className="w-3 h-3 text-slate-400 dark:text-zinc-600" />
-                          <span className="text-slate-900 dark:text-white font-bold">{valB}%</span>
-                          {renderDelta(valA, valB)}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Judge Criteria Diff */}
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3 shadow-sm">
-                  <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 block font-mono uppercase">
-                    LLM-as-a-Judge Criteria
-                  </span>
-                  {[
-                    "correctness",
-                    "completeness",
-                    "faithfulness",
-                    "groundedness",
-                    "answer_relevance",
-                    "citation_correctness",
-                  ].map((c) => {
-                    const valA = expA.judge_metrics?.[c] ?? 0;
-                    const valB = expB.judge_metrics?.[c] ?? 0;
-                    return (
-                      <div key={c} className="flex items-center justify-between text-xs py-1.5 border-b border-slate-200/60 dark:border-zinc-800/40">
-                        <span className="font-mono text-slate-600 dark:text-zinc-400 uppercase text-[11px] font-medium">{c}</span>
-                        <div className="flex items-center gap-3 font-mono">
-                          <span className="text-slate-600 dark:text-zinc-300 font-medium">{valA}%</span>
-                          <ArrowRight className="w-3 h-3 text-slate-400 dark:text-zinc-600" />
-                          <span className="text-slate-900 dark:text-white font-bold">{valB}%</span>
-                          {renderDelta(valA, valB)}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+      {/* Differential Comparison */}
+      {loading ? (
+        <div className="surface-card p-12 text-center text-[13px] text-ink-muted">
+          Comparing selected runs...
+        </div>
+      ) : comparison && expA && expB ? (
+        <div className="space-y-6">
+          {/* Grouped Bar Chart: Baseline vs Candidate */}
+          <section className="surface-card p-6">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-5">
+              <div>
+                <h2 className="text-[15px] font-medium text-ink">Retrieval delta</h2>
+                <p className="text-[13px] text-ink-muted mt-0.5">
+                  Baseline vs candidate ranking scores
+                </p>
+              </div>
+              <div className="flex items-center gap-4 text-[12px] font-mono shrink-0">
+                <span className="flex items-center gap-1.5 text-ink-secondary">
+                  <span className="w-2.5 h-2.5 rounded-[3px] bg-[var(--chart-neutral)]" />
+                  {expA.pipeline_name}
+                </span>
+                <span className="flex items-center gap-1.5 text-ink">
+                  <span className="w-2.5 h-2.5 rounded-[3px] bg-accent" />
+                  {expB.pipeline_name}
+                </span>
               </div>
             </div>
+
+            <div className="w-full h-[280px] min-h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={chartData}
+                  margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+                  barGap={4}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="var(--chart-grid)"
+                  />
+                  <XAxis
+                    dataKey="name"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{
+                      fill: "var(--chart-axis)",
+                      fontSize: 12,
+                      fontFamily: '"JetBrains Mono", monospace',
+                    }}
+                    dy={8}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    ticks={[0, 25, 50, 75, 100]}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v) => `${v}%`}
+                    tick={{
+                      fill: "var(--chart-axis)",
+                      fontSize: 11,
+                      fontFamily: '"JetBrains Mono", monospace',
+                    }}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "var(--bg-surface-elevated)", opacity: 0.6 }}
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
+                      const item = payload[0].payload;
+                      return (
+                        <div className="popover-panel px-3 py-2 text-[12px] space-y-1">
+                          <div className="text-ink-secondary font-medium">{item.fullLabel}</div>
+                          <div className="flex items-center justify-between gap-4 font-mono tabular-nums">
+                            <span className="text-ink-muted">Baseline</span>
+                            <span className="text-ink">{item.baseline.toFixed(1)}%</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-4 font-mono tabular-nums">
+                            <span className="text-accent">Candidate</span>
+                            <span className="text-ink">{item.candidate.toFixed(1)}%</span>
+                          </div>
+                        </div>
+                      );
+                    }}
+                  />
+                  <Bar
+                    dataKey="baseline"
+                    fill="var(--chart-neutral)"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
+                  <Bar
+                    dataKey="candidate"
+                    fill="var(--accent)"
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+
+          {/* Architecture Matrix */}
+          <section className="surface-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-hairline text-[12px] text-ink-muted">
+                    <th className="py-3 px-5 font-normal">Dimension</th>
+                    <th className="py-3 px-4 font-normal">Baseline</th>
+                    <th className="py-3 px-4 font-normal text-accent">Candidate</th>
+                    <th className="py-3 px-5 font-normal text-right">Delta</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline text-[13px]">
+                  <tr>
+                    <td className="py-3 px-5 text-ink font-medium">Pipeline</td>
+                    <td className="py-3 px-4 font-mono text-[12px] text-ink-secondary">
+                      {expA.pipeline_name}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-[12px] text-ink">
+                      {expB.pipeline_name}
+                    </td>
+                    <td className="py-3 px-5 font-mono text-[12px] text-right text-ink-muted">—</td>
+                  </tr>
+                  <tr>
+                    <td className="py-3 px-5 text-ink font-medium">Chunking</td>
+                    <td className="py-3 px-4 font-mono text-[12px] text-ink-secondary">
+                      {expA.chunking_strategy}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-[12px] text-ink">
+                      {expB.chunking_strategy}
+                    </td>
+                    <td className="py-3 px-5 font-mono text-[12px] text-right text-ink-muted">
+                      {expA.chunking_strategy === expB.chunking_strategy ? "Same" : "Changed"}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-3 px-5 text-ink font-medium">Retrieval mode</td>
+                    <td className="py-3 px-4 font-mono text-[12px] text-ink-secondary">
+                      {expA.retrieval_mode}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-[12px] text-ink">
+                      {expB.retrieval_mode}
+                    </td>
+                    <td className="py-3 px-5 font-mono text-[12px] text-right text-ink-muted">
+                      {expA.retrieval_mode === expB.retrieval_mode ? "Same" : "Changed"}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-3 px-5 text-ink font-medium">Composite judge</td>
+                    <td className="py-3 px-4 font-mono text-[13px] tabular-nums text-ink-secondary">
+                      {Number(expA.overall_judge_score ?? 0).toFixed(1)}%
+                    </td>
+                    <td className="py-3 px-4 font-mono text-[13px] tabular-nums text-accent font-medium">
+                      {Number(expB.overall_judge_score ?? 0).toFixed(1)}%
+                    </td>
+                    <td className="py-3 px-5 text-right">
+                      {renderDelta(expA.overall_judge_score, expB.overall_judge_score)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Metric-by-Metric Breakdown */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <section className="surface-card p-5 space-y-2">
+              <h3 className="text-[14px] font-medium text-ink mb-3">Retrieval metrics</h3>
+              <div className="divide-y divide-hairline">
+                {RETRIEVAL_KEYS.map((item) => {
+                  const valA = Number(expA.retrieval_metrics?.[item.key] ?? 0);
+                  const valB = Number(expB.retrieval_metrics?.[item.key] ?? 0);
+                  return (
+                    <div
+                      key={item.key}
+                      className="py-2.5 flex items-center justify-between gap-2 text-[13px]"
+                    >
+                      <span className="text-ink-secondary">{item.label}</span>
+                      <div className="flex items-center gap-2.5 font-mono text-[12px] tabular-nums">
+                        <span className="text-ink-muted">{valA.toFixed(1)}%</span>
+                        <ArrowRight className="w-3 h-3 text-ink-muted" strokeWidth={1.5} />
+                        <span className="text-ink font-medium">{valB.toFixed(1)}%</span>
+                        <span className="w-12 text-right">{renderDelta(valA, valB)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="surface-card p-5 space-y-2">
+              <h3 className="text-[14px] font-medium text-ink mb-3">Judge rubric</h3>
+              <div className="divide-y divide-hairline">
+                {JUDGE_KEYS.map((item) => {
+                  const valA = Number(expA.judge_metrics?.[item.key] ?? 0);
+                  const valB = Number(expB.judge_metrics?.[item.key] ?? 0);
+                  return (
+                    <div
+                      key={item.key}
+                      className="py-2.5 flex items-center justify-between gap-2 text-[13px]"
+                    >
+                      <span className="text-ink-secondary">{item.label}</span>
+                      <div className="flex items-center gap-2.5 font-mono text-[12px] tabular-nums">
+                        <span className="text-ink-muted">{valA.toFixed(1)}%</span>
+                        <ArrowRight className="w-3 h-3 text-ink-muted" strokeWidth={1.5} />
+                        <span className="text-ink font-medium">{valB.toFixed(1)}%</span>
+                        <span className="w-12 text-right">{renderDelta(valA, valB)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
           </div>
         </div>
       ) : (
-        <div className="p-16 text-center text-slate-400 dark:text-zinc-500 text-xs">
-          Select at least two evaluation runs above to activate the side-by-side differential regression comparison.
+        <div className="surface-card py-14 text-center text-[13px] text-ink-muted">
+          Select at least two evaluation runs to compare scores
         </div>
       )}
     </div>

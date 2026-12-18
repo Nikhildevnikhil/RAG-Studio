@@ -10,40 +10,41 @@ export default {
   theme: {
     extend: {
       colors: {
-        slate: colors.zinc, // Replaces murky blue slate with pristine Linear-tier zinc neutral
-        background: 'var(--bg-canvas)',
+        slate: colors.zinc,
+        canvas: 'var(--bg-canvas)',
+        shell: 'var(--bg-shell)',
         surface: 'var(--bg-surface)',
-        'surface-elevated': 'var(--bg-surface-elevated)',
-        'surface-border': 'var(--border-subtle)',
+        raised: 'var(--bg-surface-elevated)',
         'surface-hover': 'var(--bg-surface-hover)',
-        'text-main': 'var(--text-primary)',
-        'text-sub': 'var(--text-secondary)',
-        'text-dim': 'var(--text-muted)',
+        hairline: 'var(--border-subtle)',
+        'hairline-strong': 'var(--border-default)',
+        ink: 'var(--text-primary)',
+        'ink-secondary': 'var(--text-secondary)',
+        'ink-muted': 'var(--text-muted)',
         accent: {
-          DEFAULT: '#06b6d4', // electric cyan
-          hover: '#0891b2',
-          glow: 'rgba(6, 182, 212, 0.2)',
-          light: '#ecfeff'
+          DEFAULT: 'var(--accent)',
+          hover: 'var(--accent-hover)',
+          soft: 'var(--accent-soft)',
+          border: 'var(--accent-border)',
+          ink: 'var(--accent-ink)',
         },
-        brand: {
-          50: '#eef2ff',
-          100: '#e0e7ff',
-          500: '#6366f1',
-          600: '#4f46e5',
-          700: '#4338ca'
-        }
+        positive: 'var(--semantic-positive)',
+        negative: 'var(--semantic-negative)',
+        warning: 'var(--semantic-warning)',
       },
       fontFamily: {
-        sans: ['Geist', 'Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Fira Code', 'monospace']
+        sans: ['"Geist"', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
+      transitionTimingFunction: {
+        out: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
       boxShadow: {
-        'glow-cyan': '0 0 25px -5px rgba(6, 182, 212, 0.35)',
-        'glow-indigo': '0 0 25px -5px rgba(99, 102, 241, 0.35)',
-        'card-subtle': 'var(--card-shadow)',
-      }
+        'surface-light': '0 1px 2px rgba(0, 0, 0, 0.05)',
+        'float-light': '0 8px 24px rgba(0, 0, 0, 0.08)',
+        'inset-top': 'inset 0 1px 0 rgba(255, 255, 255, 0.10)',
+      },
     },
   },
   plugins: [],
-}
-
+};

@@ -10,7 +10,7 @@ import {
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
-  X
+  X,
 } from "lucide-react";
 import { RagLogo } from "../common/RagLogo";
 
@@ -35,40 +35,45 @@ interface SidebarProps {
   onToggleCollapse?: () => void;
 }
 
+const NAV_GROUPS: Array<{
+  label: string;
+  items: Array<{ id: ScreenId; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }>;
+}> = [
+  {
+    label: "Workspace",
+    items: [
+      { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+      { id: "documents", label: "Documents", icon: Files },
+      { id: "pipeline-builder", label: "Pipelines", icon: Cpu },
+      { id: "playground", label: "Playground", icon: MessageSquare },
+    ],
+  },
+  {
+    label: "Evaluation",
+    items: [
+      { id: "datasets", label: "Datasets", icon: Database },
+      { id: "evaluations", label: "Evaluations", icon: Activity },
+      { id: "experiments", label: "Experiments", icon: GitCompare },
+    ],
+  },
+  {
+    label: "System",
+    items: [
+      { id: "settings", label: "Settings", icon: Settings },
+    ],
+  },
+];
+
 export const Sidebar: React.FC<SidebarProps> = ({
   activeScreen,
   onSelectScreen,
+  indexedCount = 0,
+  isBackendHealthy = true,
   isOpenMobile = false,
   onCloseMobile,
   isCollapsed = false,
   onToggleCollapse,
 }) => {
-  const navigationGroups = [
-    {
-      group: "Core Workspace",
-      items: [
-        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { id: "documents", label: "Document Vault", icon: Files },
-        { id: "pipeline-builder", label: "Pipeline Builder", icon: Cpu },
-        { id: "playground", label: "Playground & Chat", icon: MessageSquare },
-      ]
-    },
-    {
-      group: "Benchmarking & Eval",
-      items: [
-        { id: "datasets", label: "Dataset Studio", icon: Database },
-        { id: "evaluations", label: "Evaluation Center", icon: Activity },
-        { id: "experiments", label: "Experiment Lab", icon: GitCompare },
-      ]
-    },
-    {
-      group: "Configuration",
-      items: [
-        { id: "settings", label: "Settings & Keys", icon: Settings },
-      ]
-    }
-  ];
-
   const renderContent = (isMobile = false) => {
     const collapsed = !isMobile && isCollapsed;
 
@@ -78,176 +83,180 @@ export const Sidebar: React.FC<SidebarProps> = ({
           collapsed ? "overflow-visible" : "overflow-y-auto overflow-x-hidden"
         }`}
       >
-        <div className="flex-1 flex flex-col pt-2">
-          {/* Mobile Drawer Header with Close Button (Only on mobile slide-over) */}
+        <div className="flex-1 flex flex-col">
           {isMobile && (
-            <div className="h-16 -mt-2 mb-2 border-b border-slate-200/80 dark:border-white/[0.08] flex items-center justify-between px-4 shrink-0">
-              <div
+            <div className="h-14 border-b border-hairline flex items-center justify-between px-4 shrink-0">
+              <button
+                type="button"
                 onClick={() => {
                   onSelectScreen("dashboard");
                   onCloseMobile?.();
                 }}
-                className="flex items-center gap-3 min-w-0 cursor-pointer"
+                className="flex items-center gap-2.5 min-w-0"
               >
-                <RagLogo size={34} />
-                <div className="min-w-0">
-                  <div className="font-bold text-sm tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
-                    RAG Studio
-                    <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 dark:bg-zinc-800 dark:text-cyan-400 border border-cyan-200 dark:border-zinc-700/80 font-semibold">
-                      Pro
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
-                    Pipeline & Eval Suite
-                  </p>
-                </div>
-              </div>
+                <RagLogo size={26} />
+                <span className="text-[15px] font-medium tracking-[-0.01em] text-ink">
+                  RAG Studio
+                </span>
+              </button>
 
               <button
+                type="button"
                 onClick={onCloseMobile}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
-                aria-label="Close navigation menu"
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-raised transition-colors"
+                aria-label="Close navigation"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
           )}
 
-          {/* Grouped Navigation */}
-          <nav className={`flex-1 ${collapsed ? "p-2.5 space-y-2" : "p-3 space-y-4"}`}>
-            {navigationGroups.map((group, gIdx) => (
-              <div key={gIdx} className={collapsed ? "space-y-1.5" : "space-y-1"}>
+          <nav
+            aria-label="Primary"
+            className={`flex-1 ${collapsed ? "px-2 py-4" : "px-3 py-4"}`}
+          >
+            {NAV_GROUPS.map((group, gIdx) => (
+              <div key={group.label} className={gIdx > 0 ? "mt-6" : ""}>
                 {collapsed ? (
                   gIdx > 0 ? (
-                    <div className="my-2 border-t border-slate-200/80 dark:border-zinc-800/80 w-8 mx-auto" />
+                    <div className="mb-3 mx-auto w-6 border-t border-hairline" />
                   ) : null
                 ) : (
-                  <div className="px-3 pb-1 text-[10px] font-semibold tracking-wider uppercase text-slate-400 dark:text-zinc-500">
-                    {group.group}
+                  <div className="px-2.5 mb-2 text-[12px] font-normal text-ink-muted">
+                    {group.label}
                   </div>
                 )}
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeScreen === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => {
-                        onSelectScreen(item.id as ScreenId);
-                        if (isMobile) {
-                          onCloseMobile?.();
-                        }
-                      }}
-                      className={`flex items-center rounded-xl text-sm font-medium transition-all duration-150 group relative ${
-                        collapsed
-                          ? "w-11 h-11 mx-auto justify-center"
-                          : "w-full gap-3 px-3 py-2.5"
-                      } ${
-                        isActive
-                          ? "bg-cyan-50/90 text-cyan-900 dark:bg-cyan-950/40 dark:text-cyan-300 shadow-xs border border-cyan-200/90 dark:border-cyan-800/60 font-semibold"
-                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 dark:text-zinc-400 dark:hover:text-zinc-100 dark:hover:bg-zinc-800/60 border border-transparent"
-                      }`}
-                    >
-                      {isActive && (
-                        <span
-                          className={`absolute rounded-full bg-cyan-500 dark:bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.7)] ${
-                            collapsed
-                              ? "left-0.5 top-2.5 bottom-2.5 w-1"
-                              : "left-1.5 w-1 h-5"
-                          }`}
-                        />
-                      )}
-                      <Icon
-                        className={`transition-colors shrink-0 ${
-                          collapsed ? "w-5 h-5" : "w-4 h-4"
+
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeScreen === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectScreen(item.id);
+                          if (isMobile) {
+                            onCloseMobile?.();
+                          }
+                        }}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`relative group flex items-center rounded-lg text-[14px] transition-[background-color,color,border-color] duration-150 ease-out ${
+                          collapsed
+                            ? "w-10 h-9 mx-auto justify-center"
+                            : "w-full h-9 gap-2.5 px-2.5"
                         } ${
                           isActive
-                            ? "text-cyan-600 dark:text-cyan-400"
-                            : "text-slate-500 dark:text-zinc-400 group-hover:text-slate-900 dark:group-hover:text-zinc-200"
+                            ? "bg-[var(--active-row-bg)] text-ink font-medium border border-hairline shadow-[var(--active-row-shadow)]"
+                            : "text-ink-secondary hover:text-ink hover:bg-raised/70 border border-transparent font-normal"
                         }`}
-                      />
-                      {!collapsed && <span className="truncate">{item.label}</span>}
+                      >
+                        <Icon
+                          className={`w-4 h-4 shrink-0 transition-colors duration-150 ${
+                            isActive
+                              ? "text-accent"
+                              : "text-ink-muted group-hover:text-ink-secondary"
+                          }`}
+                          strokeWidth={1.5}
+                        />
+                        {!collapsed && <span className="truncate leading-none">{item.label}</span>}
+                        {!collapsed && item.id === "documents" && indexedCount > 0 && (
+                          <span className="ml-auto font-mono text-[11px] tabular-nums text-ink-muted">
+                            {indexedCount.toLocaleString()}
+                          </span>
+                        )}
 
-                      {/* Floating tooltip with left caret on hover in collapsed mode */}
-                      {collapsed && (
-                        <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 flex items-center pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 z-50 drop-shadow-xl">
-                          <div className="w-0 h-0 border-y-4 border-y-transparent border-r-[5px] border-r-slate-900 dark:border-r-zinc-900 shrink-0" />
-                          <div className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-zinc-900 dark:text-zinc-100 text-xs font-semibold whitespace-nowrap border border-slate-800 dark:border-zinc-700/80 shadow-2xl">
-                            {item.label}
+                        {collapsed && (
+                          <div className="absolute left-full ml-2.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-opacity duration-150 z-50">
+                            <div className="px-2.5 py-1.5 rounded-lg popover-panel text-[12px] font-medium text-ink whitespace-nowrap">
+                              {item.label}
+                            </div>
                           </div>
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             ))}
           </nav>
         </div>
 
-        {/* Bottom Section: Expand / Collapse Toggle on desktop */}
-        {!isMobile && (
-          <div
-            className={`border-t border-slate-200/80 dark:border-white/[0.08] p-3 shrink-0 flex items-center ${
-              collapsed ? "justify-center" : "justify-between"
-            }`}
-          >
-            {collapsed ? (
-              <button
-                onClick={onToggleCollapse}
-                className="w-11 h-11 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-zinc-800 transition-all relative group/expand"
-                aria-label="Expand sidebar"
-              >
-                <PanelLeftOpen className="w-5 h-5 shrink-0" />
-                {/* Floating tooltip with Caret */}
-                <div className="absolute left-full ml-3 top-1/2 -translate-y-1/2 flex items-center pointer-events-none opacity-0 invisible group-hover/expand:opacity-100 group-hover/expand:visible transition-all duration-150 z-50 drop-shadow-xl">
-                  <div className="w-0 h-0 border-y-4 border-y-transparent border-r-[5px] border-r-slate-900 dark:border-r-zinc-900 shrink-0" />
-                  <div className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white dark:bg-zinc-900 dark:text-zinc-100 text-xs font-semibold whitespace-nowrap border border-slate-800 dark:border-zinc-700/80 shadow-2xl">
-                    Expand sidebar
+        {/* Footer: backend index health + collapse control */}
+        <div className="border-t border-hairline p-3 shrink-0 space-y-2">
+          {!collapsed && (
+            <div className="px-2.5 h-8 flex items-center justify-between text-[12px] text-ink-muted">
+              <span className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    isBackendHealthy ? "bg-positive" : "bg-negative"
+                  }`}
+                />
+                <span className="truncate">{isBackendHealthy ? "Index ready" : "API offline"}</span>
+              </span>
+              <span className="font-mono text-[11px] tabular-nums">
+                {indexedCount.toLocaleString()}
+              </span>
+            </div>
+          )}
+
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className={`group relative flex items-center rounded-lg text-[13px] text-ink-muted hover:text-ink hover:bg-raised/70 transition-[background-color,color] duration-150 ${
+                collapsed ? "w-10 h-9 mx-auto justify-center" : "w-full h-9 px-2.5 justify-between"
+              }`}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            >
+              <span className="flex items-center gap-2.5">
+                {collapsed ? (
+                  <PanelLeftOpen className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+                ) : (
+                  <PanelLeftClose className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+                )}
+                {!collapsed && <span>Collapse</span>}
+              </span>
+              {!collapsed && <kbd className="keycap">⌘B</kbd>}
+
+              {collapsed && (
+                <div className="absolute left-full ml-2.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-opacity duration-150 z-50">
+                  <div className="px-2.5 py-1.5 rounded-lg popover-panel text-[12px] font-medium text-ink whitespace-nowrap flex items-center gap-2">
+                    <span>Expand sidebar</span>
+                    <kbd className="keycap">⌘B</kbd>
                   </div>
                 </div>
-              </button>
-            ) : (
-              <button
-                onClick={onToggleCollapse}
-                className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-100/80 dark:text-zinc-400 dark:hover:text-zinc-200 dark:hover:bg-zinc-800/80 transition-all group"
-                aria-label="Collapse sidebar"
-              >
-                <PanelLeftClose className="w-4 h-4 text-slate-400 group-hover:text-slate-700 dark:text-zinc-500 dark:group-hover:text-zinc-200 transition-colors shrink-0" />
-                <span>Collapse sidebar</span>
-              </button>
-            )}
-          </div>
-        )}
+              )}
+            </button>
+          )}
+        </div>
       </div>
     );
   };
 
   return (
     <>
-      {/* Desktop Persistent Sidebar (Only visible on screens >= lg) */}
       <aside
-        className={`hidden lg:flex flex-col h-full select-none z-20 transition-all duration-300 ease-in-out shrink-0 bg-white dark:bg-[#0c0c0e]/95 backdrop-blur-xl border-r border-slate-200 dark:border-white/[0.08] ${
-          isCollapsed ? "w-[72px]" : "w-64"
+        className={`hidden lg:flex flex-col h-full select-none z-20 shrink-0 bg-shell border-r border-hairline transition-[width] duration-200 ease-out ${
+          isCollapsed ? "w-16" : "w-60"
         }`}
       >
-        <div className={`flex flex-col h-full ${isCollapsed ? "w-[72px] overflow-visible" : "w-64"}`}>
+        <div className={`flex flex-col h-full ${isCollapsed ? "w-16 overflow-visible" : "w-60"}`}>
           {renderContent(false)}
         </div>
       </aside>
 
-      {/* Mobile Drawer (Only on screens < lg) */}
-      {/* Backdrop */}
+      {/* Mobile Drawer */}
       <div
-        className={`fixed inset-0 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs z-40 lg:hidden transition-opacity duration-300 ${
+        className={`fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40 lg:hidden transition-opacity duration-200 ${
           isOpenMobile ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         }`}
         onClick={onCloseMobile}
         aria-hidden="true"
       />
-      {/* Slide-in Drawer */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-white dark:bg-[#0c0c0e] border-r border-slate-200 dark:border-white/[0.08] flex flex-col justify-between h-full select-none shadow-2xl transition-transform duration-300 ease-out lg:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 max-w-[85vw] bg-shell border-r border-hairline flex flex-col h-full select-none transition-transform duration-200 ease-out lg:hidden ${
           isOpenMobile ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -256,4 +265,3 @@ export const Sidebar: React.FC<SidebarProps> = ({
     </>
   );
 };
-

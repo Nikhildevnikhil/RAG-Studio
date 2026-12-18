@@ -3,16 +3,9 @@ import {
   Sun,
   Moon,
   Laptop,
-  Sparkles,
-  Server,
-  Activity,
-  Layers,
-  Search,
-  ExternalLink,
+  MessageSquare,
   ChevronRight,
-  Plus,
   Menu,
-  PanelLeftOpen
 } from "lucide-react";
 import { ScreenId } from "./Sidebar";
 import { useTheme } from "../../context/ThemeContext";
@@ -31,168 +24,116 @@ interface HeaderProps {
   activeDemoProvider?: string | null;
 }
 
-const SCREEN_METADATA: Record<ScreenId, { title: string; category: string; description: string }> = {
-  dashboard: {
-    title: "Studio Overview",
-    category: "Workspace",
-    description: "System telemetry, retrieval accuracy benchmarks, and active pipeline status"
-  },
-  documents: {
-    title: "Document Vault",
-    category: "Knowledge Base",
-    description: "Corpus management, vector index status, and chunk segmentation inspector"
-  },
-  "pipeline-builder": {
-    title: "Pipeline Architect",
-    category: "Engineering",
-    description: "Modular chunking, embedding models, vector store, and generation configuration"
-  },
-  playground: {
-    title: "Interactive Playground",
-    category: "Testing",
-    description: "Real-time multi-model RAG testing, cited passages, and chunk inspector"
-  },
-  datasets: {
-    title: "Dataset Studio",
-    category: "Evaluation",
-    description: "Golden Q&A test cases, synthetic test generator, and benchmark suites"
-  },
-  evaluations: {
-    title: "Evaluation Center",
-    category: "Evaluation",
-    description: "Automated retrieval metrics, LLM-as-a-judge scoring, and failure mode analysis"
-  },
-  experiments: {
-    title: "Experiment Comparison",
-    category: "Evaluation",
-    description: "Side-by-side differential regression analysis across pipeline versions"
-  },
-  settings: {
-    title: "System Settings",
-    category: "Platform",
-    description: "API keys, model provider connections, and storage management"
-  }
+const SCREEN_METADATA: Record<ScreenId, { title: string; group: string }> = {
+  dashboard: { title: "Overview", group: "Workspace" },
+  documents: { title: "Documents", group: "Workspace" },
+  "pipeline-builder": { title: "Pipelines", group: "Workspace" },
+  playground: { title: "Playground", group: "Workspace" },
+  datasets: { title: "Datasets", group: "Evaluation" },
+  evaluations: { title: "Evaluations", group: "Evaluation" },
+  experiments: { title: "Experiments", group: "Evaluation" },
+  settings: { title: "Settings", group: "System" },
 };
 
 export const Header: React.FC<HeaderProps> = ({
   activeScreen,
   onNavigate,
   onOpenMobileMenu,
-  isSidebarCollapsed = false,
-  onToggleSidebar,
   demoMode = false,
-  hostedLlmReady = false,
-  activeDemoProvider = null,
 }) => {
-  const { theme, resolvedTheme, setTheme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const meta = SCREEN_METADATA[activeScreen] || {
-    title: "RAG Studio",
-    category: "Workspace",
-    description: "Enterprise Retrieval-Augmented Generation Workbench"
+    title: "Overview",
+    group: "Workspace",
   };
 
   return (
-    <header className="sticky top-0 z-30 h-16 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/95 dark:bg-[#0c0c0e]/95 backdrop-blur-md px-3.5 sm:px-6 flex items-center transition-colors duration-200 shrink-0">
-      <div className="flex items-center justify-between gap-3 w-full">
-        {/* Left Section: Mobile Menu Button + Permanent Brand Header + Breadcrumbs & Title */}
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-          {/* Mobile Menu Hamburger (Only visible on < lg) */}
+    <header className="sticky top-0 z-30 h-14 border-b border-hairline bg-shell px-4 sm:px-5 flex items-center shrink-0">
+      <div className="flex items-center justify-between gap-4 w-full">
+        {/* Left: mobile trigger, brand mark, breadcrumb */}
+        <div className="flex items-center gap-3 min-w-0">
           <button
+            type="button"
             onClick={onOpenMobileMenu}
-            className="p-1.5 -ml-1 rounded-xl text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors lg:hidden shrink-0"
-            title="Open navigation menu"
-            aria-label="Open navigation menu"
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-ink-secondary hover:text-ink hover:bg-raised transition-colors lg:hidden shrink-0"
+            title="Open navigation"
+            aria-label="Open navigation"
           >
-            <Menu className="w-5 h-5" />
+            <Menu className="w-4 h-4" strokeWidth={1.5} />
           </button>
 
-          {/* Permanent Brand Header (Always visible in both collapsed and expanded states) */}
-          <div
+          <button
+            type="button"
             onClick={() => onNavigate("dashboard")}
-            className="flex items-center gap-3 cursor-pointer group shrink-0 select-none"
-            title="Go to Dashboard"
+            className="flex items-center gap-2.5 shrink-0 select-none rounded-lg pr-1 py-1 hover:opacity-90 transition-opacity"
+            title="Overview"
           >
-            <RagLogo size={34} />
-            <div className="min-w-0">
-              <div className="font-bold text-sm tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
-                RAG Studio
-                <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800 dark:bg-zinc-800 dark:text-cyan-400 border border-cyan-200 dark:border-zinc-700/80 font-semibold">
-                  Pro
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
-                Pipeline & Eval Suite
-              </p>
-            </div>
-          </div>
+            <RagLogo size={26} />
+            <span className="text-[15px] font-medium tracking-[-0.01em] text-ink leading-none">
+              RAG Studio
+            </span>
+          </button>
 
-          {/* Divider between Brand Header and Page Title */}
-          <div className="hidden sm:block h-6 w-px bg-slate-200 dark:border-white/[0.08] dark:bg-zinc-800 shrink-0 mx-1" />
+          <span className="hidden sm:block h-4 w-px bg-hairline shrink-0" aria-hidden="true" />
 
-          {/* Current Page Breadcrumbs & Title */}
-          <div className="min-w-0 hidden xs:block">
-            <div className="hidden md:flex items-center gap-1.5 text-[11px] leading-tight text-slate-500 dark:text-zinc-400 font-medium">
-              <span>{meta.category}</span>
-              <ChevronRight className="w-3 h-3 text-slate-400 dark:text-zinc-600" />
-              <span className="text-cyan-600 dark:text-cyan-400 font-semibold truncate">{meta.title}</span>
-            </div>
-            <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2 truncate leading-tight">
-              {meta.title}
-            </h1>
-          </div>
+          <nav
+            aria-label="Breadcrumb"
+            className="hidden sm:flex items-center gap-1.5 text-[13px] min-w-0"
+          >
+            <span className="text-ink-muted">{meta.group}</span>
+            <ChevronRight className="w-3.5 h-3.5 text-ink-muted shrink-0" strokeWidth={1.5} />
+            <span className="text-ink font-medium truncate">{meta.title}</span>
+          </nav>
+
+          {demoMode && (
+            <span className="hidden md:inline-flex status-pill status-pill-accent ml-1">
+              Demo
+            </span>
+          )}
         </div>
 
-        {/* Right: Quick actions & Night/Light Toggle */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Night / Light Mode Switcher Widget */}
-          <div className="flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-inner">
-            <button
-              onClick={() => setTheme("light")}
-              title="Light Mode"
-              className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
-                theme === "light"
-                  ? "bg-white text-slate-900 shadow-sm border border-slate-200/80 font-semibold"
-                  : "text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
-              }`}
-            >
-              <Sun className={`w-3.5 h-3.5 ${theme === "light" ? "text-amber-500" : ""}`} />
-              <span className="hidden sm:inline">Light</span>
-            </button>
-
-            <button
-              onClick={() => setTheme("dark")}
-              title="Night / Dark Mode"
-              className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
-                theme === "dark"
-                  ? "bg-zinc-800 text-white shadow-sm border border-zinc-700 font-semibold"
-                  : "text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200"
-              }`}
-            >
-              <Moon className={`w-3.5 h-3.5 ${theme === "dark" ? "text-cyan-400" : ""}`} />
-              <span className="hidden sm:inline">Night</span>
-            </button>
-
-            <button
-              onClick={() => setTheme("system")}
-              title="System Theme"
-              className={`p-1.5 sm:px-2 sm:py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 transition-all ${
-                theme === "system"
-                  ? "bg-white dark:bg-zinc-800 text-cyan-600 dark:text-cyan-400 shadow-sm border border-slate-200 dark:border-zinc-700 font-semibold"
-                  : "text-slate-400 hover:text-slate-700 dark:text-zinc-500 dark:hover:text-zinc-300"
-              }`}
-            >
-              <Laptop className="w-3.5 h-3.5" />
-            </button>
+        {/* Right: theme switcher + single contextual action */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div
+            className="inline-flex items-center p-0.5 rounded-lg bg-raised border border-hairline"
+            role="group"
+            aria-label="Theme"
+          >
+            {[
+              { id: "light" as const, label: "Light", icon: Sun },
+              { id: "dark" as const, label: "Dark", icon: Moon },
+              { id: "system" as const, label: "System", icon: Laptop },
+            ].map((option) => {
+              const Icon = option.icon;
+              const isSelected = theme === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setTheme(option.id)}
+                  title={`${option.label} theme`}
+                  aria-label={`${option.label} theme`}
+                  aria-pressed={isSelected}
+                  className={`w-7 h-7 flex items-center justify-center rounded-[6px] transition-[background-color,color] duration-150 ease-out ${
+                    isSelected
+                      ? "bg-[var(--active-row-bg)] text-ink shadow-[var(--active-row-shadow)]"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" strokeWidth={1.5} />
+                </button>
+              );
+            })}
           </div>
 
-          {/* Contextual Quick Trigger Button */}
           {activeScreen !== "playground" && (
             <button
+              type="button"
               onClick={() => onNavigate("playground")}
-              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
-              title="Test in Playground"
+              className="btn-secondary !h-8 !px-3"
+              title="Open Playground"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <MessageSquare className="w-3.5 h-3.5 text-ink-secondary" strokeWidth={1.5} />
               <span className="hidden sm:inline">Playground</span>
             </button>
           )}

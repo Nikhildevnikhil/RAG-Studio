@@ -1,15 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
-  Cpu,
-  Layers,
-  Sparkles,
-  Sliders,
   CheckCircle2,
-  Database,
-  Search,
-  MessageSquare,
-  Zap,
-  Info,
   RefreshCw,
   Trash2,
   Plus,
@@ -18,10 +9,18 @@ import {
   Edit3,
   X,
   ArrowRight,
-  ArrowLeft
+  ArrowLeft,
 } from "lucide-react";
 import { api } from "../services/api";
 import { ChunkStats, PipelineConfig } from "../types";
+
+const STEPS = [
+  { step: 1, label: "Chunking" },
+  { step: 2, label: "Embeddings" },
+  { step: 3, label: "Vector index" },
+  { step: 4, label: "Retrieval" },
+  { step: 5, label: "Generator" },
+];
 
 export const PipelineBuilderScreen: React.FC = () => {
   const [pipelines, setPipelines] = useState<PipelineConfig[]>([]);
@@ -29,13 +28,11 @@ export const PipelineBuilderScreen: React.FC = () => {
   const [embeddingCatalog, setEmbeddingCatalog] = useState<any[]>([]);
   const [generationCatalog, setGenerationCatalog] = useState<any[]>([]);
 
-  // Wizard state & refs
   const builderSectionRef = useRef<HTMLDivElement>(null);
-  const [highlightCreation, setHighlightCreation] = useState<boolean>(false);
   const [activeStep, setActiveStep] = useState<number>(1);
   const [name, setName] = useState("Production Semantic Pipeline");
   const [description, setDescription] = useState("Configured for precision technical search");
-  
+
   // 1. Chunking
   const [chunkingStrategy, setChunkingStrategy] = useState("recursive_character");
   const [chunkSize, setChunkSize] = useState(500);
@@ -109,8 +106,8 @@ export const PipelineBuilderScreen: React.FC = () => {
       );
     } else {
       setSelectedPipelineId(null);
-      setName("Custom Architecture " + (pipelines.length + 1));
-      setDescription("Newly configured semantic retrieval pipeline");
+      setName("Custom Pipeline " + (pipelines.length + 1));
+      setDescription("Semantic retrieval pipeline");
       setChunkingStrategy("recursive_character");
       setChunkSize(500);
       setChunkOverlap(50);
@@ -132,13 +129,9 @@ export const PipelineBuilderScreen: React.FC = () => {
   const handleStartNewPipeline = () => {
     selectPipeline(null);
     setActiveStep(1);
-    setHighlightCreation(true);
     setTimeout(() => {
       builderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 60);
-    setTimeout(() => {
-      setHighlightCreation(false);
-    }, 3500);
   };
 
   const loadMetadata = async (preferredId?: string) => {
@@ -182,7 +175,9 @@ export const PipelineBuilderScreen: React.FC = () => {
     }
   };
 
-  const openCreatePromptModal = (asNew: boolean = false) => {
+  const activePipelineObj = pipelines.find((p) => p.id === selectedPipelineId);
+
+  const openCreatePromptModal = (asNew = false) => {
     setIsRenaming(false);
     setPipelineToRename(null);
     setPendingSaveAsNew(asNew);
@@ -212,7 +207,7 @@ export const PipelineBuilderScreen: React.FC = () => {
   const handleConfirmPromptSave = async () => {
     const trimmed = promptName.trim();
     if (!trimmed) {
-      setPromptError("Pipeline name cannot be empty. Please enter a valid name.");
+      setPromptError("Pipeline name is required");
       return;
     }
 
@@ -255,18 +250,18 @@ export const PipelineBuilderScreen: React.FC = () => {
           setName(updated.name);
           setDescription(updated.description);
         }
-        setSuccessMsg(`Pipeline renamed to "${updated.name}" successfully!`);
+        setSuccessMsg(`Renamed to "${updated.name}"`);
         setNamePromptOpen(false);
         await loadMetadata(targetId);
       } else {
         const created = await api.createPipeline(payload);
         setNamePromptOpen(false);
-        setSuccessMsg(`Pipeline "${created.name}" created and indexed successfully!`);
+        setSuccessMsg(`Created and indexed "${created.name}"`);
         await loadMetadata(created.id);
       }
     } catch (e: any) {
       console.error(e);
-      setPromptError(e.message || "Failed to process pipeline.");
+      setPromptError(e.message || "Failed to save pipeline");
     } finally {
       setSaving(false);
     }
@@ -305,11 +300,11 @@ export const PipelineBuilderScreen: React.FC = () => {
 
       const updated = await api.updatePipeline(selectedPipelineId, payload);
       await api.reindexPipeline(updated.id);
-      setSuccessMsg(`Pipeline "${updated.name}" updated and re-indexed successfully!`);
+      setSuccessMsg(`Updated and re-indexed "${updated.name}"`);
       await loadMetadata(updated.id);
     } catch (e: any) {
       console.error(e);
-      setErrorMsg(e.message || "Failed to update pipeline.");
+      setErrorMsg(e.message || "Failed to update pipeline");
     } finally {
       setSaving(false);
     }
@@ -326,7 +321,7 @@ export const PipelineBuilderScreen: React.FC = () => {
     try {
       setDeleting(true);
       await api.deletePipeline(pipelineToDelete.id);
-      setSuccessMsg(`Pipeline "${pipelineToDelete.name}" was successfully deleted.`);
+      setSuccessMsg(`Deleted "${pipelineToDelete.name}"`);
       setDeleteModalOpen(false);
 
       const updatedPipes = await api.getPipelines();
@@ -341,886 +336,807 @@ export const PipelineBuilderScreen: React.FC = () => {
       }
       setPipelineToDelete(null);
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to delete pipeline.");
+      setErrorMsg(err.message || "Failed to delete pipeline");
     } finally {
       setDeleting(false);
     }
   };
 
-  const activePipelineObj = pipelines.find((p) => p.id === selectedPipelineId);
+  const goToStep = (step: number) => {
+    setActiveStep(step);
+    builderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const activeStepLabel = STEPS.find((s) => s.step === activeStep)?.label || "";
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 max-w-7xl mx-auto space-y-6 sm:space-y-8">
+    <div className="p-6 md:p-8 max-w-[1440px] mx-auto space-y-6 animate-enter">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800/80">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            RAG Pipeline Architect
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-[28px] sm:text-[32px] font-medium tracking-[-0.02em] leading-[1.15] text-ink">
+            Pipelines
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Configure chunking strategies, embeddings, vector stores, and generation models.
+          <p className="text-[14px] text-ink-secondary">
+            Configure chunking, embeddings, vector storage, retrieval mode, and generation
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          {successMsg && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800/40 text-emerald-800 dark:text-emerald-400 text-xs font-semibold shadow-sm">
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>{successMsg}</span>
-            </div>
-          )}
-          {errorMsg && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800/40 text-rose-800 dark:text-rose-300 text-xs font-semibold shadow-sm">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={handleStartNewPipeline}
+          className="btn-primary shrink-0"
+        >
+          <Plus className="w-4 h-4" strokeWidth={1.5} />
+          New pipeline
+        </button>
       </div>
 
-      {/* 1. Saved Pipelines Selector / Management Bar */}
-      <div className="double-bezel">
-        <div className="double-bezel-inner p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800/80">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-cyan-100 dark:bg-cyan-950/70 border border-cyan-300 dark:border-cyan-800/40 flex items-center justify-center text-cyan-700 dark:text-cyan-400">
-                <Cpu className="w-4 h-4" />
-              </div>
-              <div>
-                <h2 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider font-mono">
-                  Configured Pipelines ({pipelines.length})
-                </h2>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Select a pipeline to inspect or tune parameters, or architect a brand new pipeline.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handleStartNewPipeline}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 ${
-                  selectedPipelineId === null
-                    ? "bg-cyan-600 text-white shadow-md shadow-cyan-600/20 ring-2 ring-cyan-500/40"
-                    : "bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800 dark:text-cyan-400 border border-slate-200 dark:border-slate-800"
-                }`}
-                title="Start building a new pipeline"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>New Pipeline</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Pipelines Grid */}
-          {pipelines.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {pipelines.map((pipe) => {
-                const isSelected = selectedPipelineId === pipe.id;
-                return (
-                  <div
-                    key={pipe.id}
-                    onClick={() => selectPipeline(pipe)}
-                    className={`group relative p-3.5 rounded-xl border text-xs cursor-pointer transition-all flex flex-col justify-between ${
-                      isSelected
-                        ? "bg-cyan-50/70 dark:bg-slate-800/90 border-cyan-500/80 shadow-md shadow-cyan-500/10 text-slate-900 dark:text-white"
-                        : "bg-white dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-900/70"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900 dark:text-white truncate text-xs block">
-                            {pipe.name}
-                          </span>
-                          {isSelected && (
-                            <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-400 border border-cyan-300 dark:border-cyan-700/50">
-                              Active
-                            </span>
-                          )}
-                        </div>
-                        {pipe.description && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                            {pipe.description}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Action buttons: Rename & Delete */}
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => openRenameModal(pipe, e)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-cyan-50 dark:hover:bg-cyan-950/40 transition-colors"
-                          title={`Rename pipeline "${pipe.name}"`}
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => requestDeletePipeline(pipe, e)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                          title={`Delete pipeline "${pipe.name}"`}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 mt-3 pt-2 border-t border-slate-200 dark:border-slate-800/60 text-[10px] text-slate-500 dark:text-slate-500 font-mono">
-                      <span className="truncate max-w-[120px]">{pipe.chunking_strategy}</span>
-                      <span>•</span>
-                      <span className="truncate max-w-[110px]">{pipe.embedding_model.split("/").pop()}</span>
-                      <span>•</span>
-                      <span>k={pipe.top_k}</span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="p-8 text-center text-slate-500 dark:text-slate-400 text-xs flex flex-col items-center gap-3">
-              <span>No saved pipelines yet. Configure parameters below and create your first pipeline!</span>
-              <button
-                type="button"
-                onClick={handleStartNewPipeline}
-                className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Start Creating Pipeline</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 2. Pipeline Creation / Configuration Workspace */}
-      <div ref={builderSectionRef} className="scroll-mt-20 space-y-4">
-        {/* Creation / Active Pipeline Context Banner */}
+      {/* Status Messages */}
+      {(successMsg || errorMsg) && (
         <div
-          className={`p-4 rounded-2xl border transition-all duration-300 ${
-            selectedPipelineId === null
-              ? "bg-cyan-50/90 dark:bg-cyan-950/30 border-cyan-300 dark:border-cyan-700/60 shadow-lg shadow-cyan-500/5"
-              : "bg-slate-100/90 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800"
-          } ${
-            highlightCreation
-              ? "ring-2 ring-cyan-500 ring-offset-2 dark:ring-offset-[#09090b] shadow-xl shadow-cyan-500/20"
-              : ""
+          role="status"
+          className={`px-4 py-3 rounded-lg border flex items-center justify-between gap-3 text-[13px] ${
+            errorMsg
+              ? "bg-[var(--semantic-negative-soft)] border-[var(--semantic-negative-border)] text-negative"
+              : "bg-[var(--semantic-positive-soft)] border-[var(--semantic-positive-border)] text-positive"
           }`}
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-cyan-600 dark:bg-cyan-500 text-white dark:text-slate-950 flex items-center justify-center font-bold shadow-md shadow-cyan-600/30 shrink-0">
-                {selectedPipelineId === null ? <Sparkles className="w-5 h-5" /> : <Cpu className="w-5 h-5" />}
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 dark:bg-cyan-900/80 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-700">
-                    {selectedPipelineId === null ? "Architecting New Pipeline" : "Configuring Pipeline"}
-                  </span>
-                  {selectedPipelineId === null && (
-                    <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400 flex items-center gap-1 animate-pulse">
-                      <span>👇 Pipeline creation starts here</span>
-                    </span>
-                  )}
-                </div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white mt-0.5 flex items-center gap-2">
-                  <span>{selectedPipelineId ? name || activePipelineObj?.name : (name || "Custom Architecture " + (pipelines.length + 1))}</span>
-                  <button
-                    type="button"
-                    onClick={() => openRenameModal()}
-                    className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
-                    title="Change pipeline name"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                </h3>
-              </div>
-            </div>
+          <div className="flex items-center gap-2">
+            {errorMsg ? (
+              <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+            )}
+            <span>{errorMsg || successMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSuccessMsg("");
+              setErrorMsg("");
+            }}
+            className="p-1 rounded hover:opacity-75 transition-opacity"
+            aria-label="Dismiss"
+          >
+            <X className="w-4 h-4" strokeWidth={1.5} />
+          </button>
+        </div>
+      )}
 
-            <div className="flex items-center gap-2 text-xs">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">
-                Step {activeStep} of 5:
-              </span>
-              <span className="font-bold text-cyan-700 dark:text-cyan-400">
-                {activeStep === 1 && "1. Chunking"}
-                {activeStep === 2 && "2. Embeddings"}
-                {activeStep === 3 && "3. Vector Index"}
-                {activeStep === 4 && "4. Retrieval Mode"}
-                {activeStep === 5 && "5. Generator LLM"}
-              </span>
-            </div>
+      {/* Saved Pipelines Grid */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[14px] font-medium text-ink">
+            Saved pipelines{" "}
+            <span className="font-mono text-[12px] text-ink-muted tabular-nums ml-1">
+              {pipelines.length}
+            </span>
+          </h2>
+        </div>
+
+        {pipelines.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {pipelines.map((pipe) => {
+              const isSelected = selectedPipelineId === pipe.id;
+              return (
+                <div
+                  key={pipe.id}
+                  onClick={() => selectPipeline(pipe)}
+                  className={`group p-4 rounded-xl border cursor-pointer transition-[background-color,border-color] duration-150 flex flex-col justify-between gap-3 ${
+                    isSelected
+                      ? "bg-accent-soft border-accent-border"
+                      : "bg-surface border-hairline hover:border-hairline-strong hover:bg-raised/40"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[14px] font-medium text-ink truncate">
+                          {pipe.name}
+                        </span>
+                        {isSelected && <span className="citation-tag shrink-0">Active</span>}
+                      </div>
+                      {pipe.description && (
+                        <p className="text-[12px] text-ink-muted line-clamp-1">
+                          {pipe.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) => openRenameModal(pipe, e)}
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-raised transition-colors"
+                        title={`Rename "${pipe.name}"`}
+                        aria-label={`Rename ${pipe.name}`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => requestDeletePipeline(pipe, e)}
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-md text-ink-muted hover:text-negative hover:bg-[var(--semantic-negative-soft)] transition-colors"
+                        title={`Delete "${pipe.name}"`}
+                        aria-label={`Delete ${pipe.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-[11px] font-mono text-ink-muted pt-2.5 border-t border-hairline tabular-nums">
+                    <span className="truncate max-w-[130px]">{pipe.chunking_strategy}</span>
+                    <span>·</span>
+                    <span className="truncate max-w-[110px]">
+                      {pipe.embedding_model.split("/").pop()}
+                    </span>
+                    <span className="ml-auto shrink-0">k={pipe.top_k}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="surface-card p-8 text-center">
+            <p className="text-[13px] text-ink-muted">
+              No saved pipelines yet. Configure the steps below and save your first pipeline
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* Configuration Workspace */}
+      <div ref={builderSectionRef} className="scroll-mt-20 space-y-5 pt-2 border-t border-hairline">
+        {/* Context Row + Step Tabs */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="citation-tag shrink-0">
+              {selectedPipelineId ? "Editing" : "Draft"}
+            </span>
+            <h2 className="text-[16px] font-medium text-ink truncate">
+              {selectedPipelineId
+                ? name || activePipelineObj?.name
+                : name || `Custom Pipeline ${pipelines.length + 1}`}
+            </h2>
+            {selectedPipelineId && (
+              <button
+                type="button"
+                onClick={() => openRenameModal()}
+                className="w-7 h-7 inline-flex items-center justify-center rounded-md text-ink-muted hover:text-ink hover:bg-raised transition-colors shrink-0"
+                title="Rename pipeline"
+                aria-label="Rename pipeline"
+              >
+                <Edit3 className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </button>
+            )}
+          </div>
+          <div className="text-[12px] font-mono tabular-nums text-ink-muted shrink-0">
+            Step {activeStep}/5 · {activeStepLabel}
           </div>
         </div>
 
-        {/* Step Tabs */}
-        <div className="flex overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5 gap-1.5 sm:gap-2 border-b border-slate-200 dark:border-slate-800/80 pb-3 sm:pb-4">
-        {[
-          { step: 1, label: "1. Chunking" },
-          { step: 2, label: "2. Embeddings" },
-          { step: 3, label: "3. Vector Index" },
-          { step: 4, label: "4. Retrieval Mode" },
-          { step: 5, label: "5. Generator LLM" },
-        ].map((s) => (
-          <button
-            key={s.step}
-            onClick={() => setActiveStep(s.step)}
-            className={`py-2 px-3 text-xs font-semibold rounded-xl text-left whitespace-nowrap sm:whitespace-normal shrink-0 transition-all ${
-              activeStep === s.step
-                ? "bg-slate-100 dark:bg-slate-800 text-cyan-700 dark:text-cyan-400 border border-slate-300 dark:border-slate-700/80 shadow-sm"
-                : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
-            }`}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-    </div>
+        {/* Underline Step Tabs */}
+        <div className="flex overflow-x-auto no-scrollbar border-b border-hairline gap-1">
+          {STEPS.map((s) => {
+            const isCurrent = activeStep === s.step;
+            return (
+              <button
+                key={s.step}
+                type="button"
+                onClick={() => setActiveStep(s.step)}
+                className={`relative px-3.5 py-2.5 text-[13px] whitespace-nowrap transition-colors duration-150 shrink-0 ${
+                  isCurrent ? "text-ink font-medium" : "text-ink-muted hover:text-ink-secondary"
+                }`}
+              >
+                <span className="font-mono text-[11px] mr-1.5 text-ink-muted tabular-nums">
+                  {s.step}
+                </span>
+                {s.label}
+                {isCurrent && (
+                  <span className="absolute inset-x-0 bottom-0 h-[2px] bg-accent rounded-full" />
+                )}
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Step 1: Chunking */}
-      {activeStep === 1 && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="double-bezel">
-              <div className="double-bezel-inner p-4 sm:p-6 space-y-4">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-                  Chunking Configuration (6 Strategies)
-                </h3>
+        {/* Step 1: Chunking */}
+        {activeStep === 1 && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="surface-card p-6 space-y-5">
+                <h3 className="text-[15px] font-medium text-ink">Chunking strategy</h3>
 
-                <div className="space-y-2">
-                  <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Strategy</label>
+                <div className="space-y-1.5">
+                  <label htmlFor="chunk-strategy" className="text-[13px] text-ink-secondary block">
+                    Strategy
+                  </label>
                   <select
+                    id="chunk-strategy"
                     value={chunkingStrategy}
                     onChange={(e) => setChunkingStrategy(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
+                    className="input-field w-full"
                   >
-                    <option value="recursive_character">Recursive Character (Separators hierarchy)</option>
-                    <option value="fixed_size">Fixed-Size Character Window</option>
-                    <option value="token_based">Token-Based (Tokenizer approximation)</option>
-                    <option value="sentence_based">Sentence-Based (Grammatical grouping)</option>
-                    <option value="paragraph_based">Paragraph-Based (Boundary preservation)</option>
-                    <option value="markdown_aware">Markdown-Aware (Header & table preservation)</option>
-                    <option value="semantic">Semantic Chunking (Embedding similarity shifts)</option>
-                    <option value="parent_child">Parent-Child Chunking (Hierarchical context)</option>
+                    <option value="recursive_character">Recursive character</option>
+                    <option value="fixed_size">Fixed-size window</option>
+                    <option value="token_based">Token-based</option>
+                    <option value="sentence_based">Sentence-based</option>
+                    <option value="paragraph_based">Paragraph-based</option>
+                    <option value="markdown_aware">Markdown-aware</option>
+                    <option value="semantic">Semantic shifts</option>
+                    <option value="parent_child">Parent-child hierarchy</option>
                   </select>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
-                      Chunk Size: <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">{chunkSize} chars</span>
-                    </label>
+                    <div className="flex items-center justify-between text-[13px]">
+                      <label htmlFor="chunk-size" className="text-ink-secondary">
+                        Chunk size
+                      </label>
+                      <span className="font-mono text-[12px] tabular-nums text-accent">
+                        {chunkSize} chars
+                      </span>
+                    </div>
                     <input
+                      id="chunk-size"
                       type="range"
                       min="100"
                       max="2000"
                       step="50"
                       value={chunkSize}
                       onChange={(e) => setChunkSize(Number(e.target.value))}
-                      className="w-full accent-cyan-600 dark:accent-cyan-400"
+                      className="w-full"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
-                      Overlap: <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">{chunkOverlap} chars</span>
-                    </label>
+                    <div className="flex items-center justify-between text-[13px]">
+                      <label htmlFor="chunk-overlap" className="text-ink-secondary">
+                        Overlap
+                      </label>
+                      <span className="font-mono text-[12px] tabular-nums text-accent">
+                        {chunkOverlap} chars
+                      </span>
+                    </div>
                     <input
+                      id="chunk-overlap"
                       type="range"
                       min="0"
                       max={chunkSize / 2}
                       step="10"
                       value={chunkOverlap}
                       onChange={(e) => setChunkOverlap(Number(e.target.value))}
-                      className="w-full accent-cyan-600 dark:accent-cyan-400"
+                      className="w-full"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Hierarchy Separators</label>
+                <div className="space-y-1.5">
+                  <label htmlFor="chunk-sep" className="text-[13px] text-ink-secondary block">
+                    Separators
+                  </label>
                   <input
+                    id="chunk-sep"
                     type="text"
                     value={separators}
                     onChange={(e) => setSeparators(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-200 font-mono shadow-sm"
+                    className="input-field w-full font-mono"
                   />
-                  <p className="text-[11px] text-slate-500">Comma-separated separator hierarchy.</p>
+                  <p className="text-[12px] text-ink-muted">Comma-separated fallback order</p>
                 </div>
 
                 <button
+                  type="button"
                   onClick={handlePreviewChunks}
                   disabled={previewingChunks}
-                  className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-cyan-700 dark:text-cyan-400 text-xs font-semibold border border-slate-300 dark:border-slate-700/80 transition-all flex items-center justify-center gap-2 active:scale-95"
+                  className="btn-secondary w-full"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${previewingChunks ? "animate-spin" : ""}`} />
-                  {previewingChunks ? "Analyzing Chunks..." : "Generate Live Chunk Preview"}
+                  <RefreshCw
+                    className={`w-4 h-4 ${previewingChunks ? "animate-spin" : ""}`}
+                    strokeWidth={1.5}
+                  />
+                  {previewingChunks ? "Analyzing..." : "Preview chunks"}
                 </button>
               </div>
-            </div>
 
-            {/* Chunk Preview Telemetry */}
-            <div className="double-bezel">
-              <div className="double-bezel-inner p-6 space-y-4">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-                  Chunk Distribution Telemetry
-                </h3>
+              <div className="surface-card p-6 space-y-5">
+                <h3 className="text-[15px] font-medium text-ink">Distribution preview</h3>
 
                 {chunkStats ? (
-                  <div className="space-y-4">
+                  <div className="space-y-5">
                     <div className="grid grid-cols-3 gap-3">
-                      <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800">
-                        <span className="text-[10px] text-slate-500 block uppercase font-medium">Total Chunks</span>
-                        <span className="font-mono text-lg font-bold text-slate-900 dark:text-white">{chunkStats.total_chunks}</span>
+                      <div className="surface-raised p-3.5">
+                        <div className="text-[12px] text-ink-muted">Chunks</div>
+                        <div className="font-mono text-[20px] font-medium tabular-nums text-ink mt-1">
+                          {chunkStats.total_chunks.toLocaleString()}
+                        </div>
                       </div>
-                      <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800">
-                        <span className="text-[10px] text-slate-500 block uppercase font-medium">Avg Length</span>
-                        <span className="font-mono text-lg font-bold text-cyan-600 dark:text-cyan-400">{chunkStats.avg_length} ch</span>
+                      <div className="surface-raised p-3.5">
+                        <div className="text-[12px] text-ink-muted">Avg length</div>
+                        <div className="font-mono text-[20px] font-medium tabular-nums text-accent mt-1">
+                          {chunkStats.avg_length}
+                        </div>
                       </div>
-                      <div className="p-3 bg-slate-50 dark:bg-slate-900/60 rounded-xl border border-slate-200 dark:border-slate-800">
-                        <span className="text-[10px] text-slate-500 block uppercase font-medium">Est. Tokens</span>
-                        <span className="font-mono text-lg font-bold text-indigo-600 dark:text-indigo-400">{chunkStats.estimated_tokens}</span>
+                      <div className="surface-raised p-3.5">
+                        <div className="text-[12px] text-ink-muted">Est. tokens</div>
+                        <div className="font-mono text-[20px] font-medium tabular-nums text-ink mt-1">
+                          {chunkStats.estimated_tokens.toLocaleString()}
+                        </div>
                       </div>
                     </div>
 
                     <div className="space-y-2">
-                      <span className="text-xs text-slate-600 dark:text-slate-400 font-semibold block">Sample Chunk #1:</span>
-                      <div className="p-3 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono text-slate-800 dark:text-slate-300 leading-relaxed max-h-40 overflow-y-auto">
-                        {chunkStats.sample_chunks[0]?.content || "No chunks generated."}
+                      <div className="text-[12px] text-ink-muted font-mono">Sample [1]</div>
+                      <div className="surface-raised p-3.5 text-[12px] font-mono text-ink-secondary leading-relaxed max-h-44 overflow-y-auto whitespace-pre-wrap">
+                        {chunkStats.sample_chunks[0]?.content || "No chunks generated"}
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="p-12 text-center text-slate-500 dark:text-slate-400 text-xs">
-                    Click "Generate Live Chunk Preview" to simulate splitting across vault documents.
+                  <div className="min-h-[200px] rounded-lg border border-dashed border-hairline flex items-center justify-center p-6 text-center text-[13px] text-ink-muted">
+                    Run a preview to simulate chunking across your uploaded documents
                   </div>
                 )}
               </div>
             </div>
-          </div>
 
-          {/* Step 1 Footer Navigation */}
-          <div className="flex items-center justify-between p-4 rounded-xl bg-slate-100/70 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-              Step 1 of 5: Document chunking configured
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveStep(2);
-                builderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
-              className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all active:scale-95"
-            >
-              <span>Next: Embedding Model</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            <div className="flex items-center justify-end pt-2">
+              <button type="button" onClick={() => goToStep(2)} className="btn-primary">
+                Embeddings
+                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Step 2: Embeddings */}
-      {activeStep === 2 && (
-        <div className="double-bezel">
-          <div className="double-bezel-inner p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800/80">
+        {/* Step 2: Embeddings */}
+        {activeStep === 2 && (
+          <div className="surface-card p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-hairline">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Database className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-                  Select Embedding Model
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Choose a model to generate dense semantic vector representations for document passages.
+                <h3 className="text-[15px] font-medium text-ink">Embedding model</h3>
+                <p className="text-[13px] text-ink-muted mt-0.5">
+                  Dense vector encoder for document passages and queries
                 </p>
               </div>
 
-              <label className="flex items-center gap-2 cursor-pointer bg-slate-50 dark:bg-slate-900/90 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700 select-none transition-colors">
+              <label className="flex items-center gap-2 cursor-pointer text-[13px] text-ink-secondary select-none">
                 <input
                   type="checkbox"
                   checked={onlyAvailableModels}
                   onChange={(e) => setOnlyAvailableModels(e.target.checked)}
-                  className="rounded accent-cyan-600 dark:accent-cyan-400"
+                  className="w-4 h-4 rounded cursor-pointer"
                 />
-                <span className="flex items-center gap-1.5 font-semibold">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Show only models available right now
-                </span>
+                <span>Available only</span>
               </label>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {embeddingCatalog
                 .filter((m) => !onlyAvailableModels || Boolean(m.is_available))
                 .map((m) => {
                   const isSelected = embeddingModel === m.model_id;
                   const isAvail = Boolean(m.is_available);
                   return (
-                    <div
+                    <button
                       key={m.model_id}
+                      type="button"
+                      disabled={!isAvail}
                       onClick={() => {
-                        if (!isAvail) return;
                         setEmbeddingModel(m.model_id);
                         setEmbeddingDimension(m.dimension);
                       }}
-                      className={`p-4 rounded-xl border transition-all ${
+                      className={`p-4 rounded-xl border text-left transition-[background-color,border-color] duration-150 ${
                         !isAvail
-                          ? "opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-950/40 border-slate-200 dark:border-zinc-900"
+                          ? "opacity-45 cursor-not-allowed bg-surface border-hairline"
                           : isSelected
-                          ? "bg-cyan-50/70 dark:bg-slate-800/90 border-cyan-500/80 shadow-md shadow-cyan-500/10 cursor-pointer"
-                          : "bg-white dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer"
+                          ? "bg-accent-soft border-accent-border"
+                          : "bg-raised/30 border-hairline hover:border-hairline-strong hover:bg-raised/70"
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="font-bold text-slate-900 dark:text-white text-xs">{m.name}</span>
-                        <div className="flex items-center gap-1.5">
-                          {isAvail ? (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/40 flex items-center gap-1 font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                              Ready to use
-                            </span>
-                          ) : (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 dark:bg-slate-900 text-slate-500 border border-slate-200 dark:border-slate-800">
-                              API Key Required
-                            </span>
-                          )}
-                        </div>
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-[13px] font-medium text-ink truncate">
+                          {m.name}
+                        </span>
+                        <span
+                          className={`status-pill shrink-0 ${
+                            isAvail ? "status-pill-positive" : ""
+                          }`}
+                        >
+                          {isAvail ? "Ready" : "Key req."}
+                        </span>
                       </div>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-3">{m.description}</p>
-                      <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono">
-                        <span>Dim: {m.dimension}</span>
-                        <span>Max: {m.max_tokens} toks</span>
+                      <p className="text-[12px] text-ink-muted line-clamp-2 mb-3">
+                        {m.description}
+                      </p>
+                      <div className="flex items-center gap-3 text-[11px] font-mono tabular-nums text-ink-muted">
+                        <span>{m.dimension}d</span>
+                        <span>·</span>
+                        <span>{m.max_tokens} max tok</span>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
             </div>
 
-            {/* Step 2 Footer Navigation */}
-            <div className="flex items-center justify-between pt-4 mt-2 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveStep(1);
-                  builderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back: Chunking</span>
+            <div className="flex items-center justify-between pt-4 border-t border-hairline">
+              <button type="button" onClick={() => goToStep(1)} className="btn-secondary">
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
+                Chunking
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveStep(3);
-                  builderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all active:scale-95"
-              >
-                <span>Next: Vector Index</span>
-                <ArrowRight className="w-4 h-4" />
+              <button type="button" onClick={() => goToStep(3)} className="btn-primary">
+                Vector index
+                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Step 3: Vector Store */}
-      {activeStep === 3 && (
-        <div className="double-bezel">
-          <div className="double-bezel-inner p-6 space-y-4">
-            <div className="pb-2 border-b border-slate-200 dark:border-slate-800/80">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <Database className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-                Vector Database Engine
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Chroma DB is active and ready on disk. In-memory index is also available with zero dependencies.
+        {/* Step 3: Vector Store */}
+        {activeStep === 3 && (
+          <div className="surface-card p-6 space-y-5">
+            <div className="pb-4 border-b border-hairline">
+              <h3 className="text-[15px] font-medium text-ink">Vector index</h3>
+              <p className="text-[13px] text-ink-muted mt-0.5">
+                Chroma DB persists collections on disk; in-memory runs with zero external setup
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {[
                 {
                   id: "chroma",
-                  name: "Chroma DB (Persistent)",
-                  desc: "Embedded vector database with on-disk collection persistence and metadata filtering.",
-                  badge: "Ready & Active",
+                  name: "Chroma DB",
+                  desc: "Persistent on-disk vector store with HNSW cosine lookup and metadata filtering",
                   isReady: true,
                 },
                 {
                   id: "memory",
-                  name: "In-Memory NumPy Index",
-                  desc: "Zero external dependencies. Blazing fast vector cosine execution.",
-                  badge: "Ready & Active",
+                  name: "In-memory NumPy",
+                  desc: "Lightweight cosine index with no persistence overhead",
                   isReady: true,
                 },
                 {
                   id: "pgvector",
                   name: "PostgreSQL pgvector",
-                  desc: "Relational persistence with HNSW and IVFFlat index support.",
-                  badge: "Server Required",
+                  desc: "Relational persistence with HNSW and IVFFlat indexes",
                   isReady: false,
                 },
                 {
                   id: "qdrant",
-                  name: "Qdrant Vector DB",
-                  desc: "Rust-native vector database for massive scale similarity search.",
-                  badge: "Server Required",
+                  name: "Qdrant",
+                  desc: "External Rust vector database for large-scale collections",
                   isReady: false,
                 },
               ]
                 .filter((v) => !onlyAvailableModels || v.isReady)
-                .map((v) => (
-                  <div
-                    key={v.id}
-                    onClick={() => {
-                      if (v.isReady) setVectorStore(v.id);
-                    }}
-                    className={`p-4 rounded-xl border transition-all ${
-                      !v.isReady
-                        ? "opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-950/40 border-slate-200 dark:border-zinc-900"
-                        : vectorStore === v.id
-                        ? "bg-cyan-50/70 dark:bg-slate-800/90 border-cyan-500/80 shadow-md shadow-cyan-500/10 cursor-pointer"
-                        : "bg-white dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-bold text-slate-900 dark:text-white text-xs">{v.name}</span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
-                          v.isReady
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800/40"
-                            : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                        }`}
-                      >
-                        {v.badge}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400">{v.desc}</p>
-                  </div>
-                ))}
+                .map((v) => {
+                  const isSelected = vectorStore === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      disabled={!v.isReady}
+                      onClick={() => setVectorStore(v.id)}
+                      className={`p-4 rounded-xl border text-left transition-[background-color,border-color] duration-150 ${
+                        !v.isReady
+                          ? "opacity-45 cursor-not-allowed bg-surface border-hairline"
+                          : isSelected
+                          ? "bg-accent-soft border-accent-border"
+                          : "bg-raised/30 border-hairline hover:border-hairline-strong hover:bg-raised/70"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-[13px] font-medium text-ink">{v.name}</span>
+                        <span className={`status-pill ${v.isReady ? "status-pill-positive" : ""}`}>
+                          {v.isReady ? "Ready" : "Server req."}
+                        </span>
+                      </div>
+                      <p className="text-[12px] text-ink-muted">{v.desc}</p>
+                    </button>
+                  );
+                })}
             </div>
 
-            {/* Step 3 Footer Navigation */}
-            <div className="flex items-center justify-between pt-4 mt-2 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveStep(2);
-                  builderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back: Embeddings</span>
+            <div className="flex items-center justify-between pt-4 border-t border-hairline">
+              <button type="button" onClick={() => goToStep(2)} className="btn-secondary">
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
+                Embeddings
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveStep(4);
-                  builderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all active:scale-95"
-              >
-                <span>Next: Retrieval Mode</span>
-                <ArrowRight className="w-4 h-4" />
+              <button type="button" onClick={() => goToStep(4)} className="btn-primary">
+                Retrieval
+                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Step 4: Retrieval */}
-      {activeStep === 4 && (
-        <div className="double-bezel">
-          <div className="double-bezel-inner p-6 space-y-5">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <Search className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-              Retrieval & Ranking Strategy
-            </h3>
+        {/* Step 4: Retrieval */}
+        {activeStep === 4 && (
+          <div className="surface-card p-6 space-y-5">
+            <h3 className="text-[15px] font-medium text-ink">Retrieval and ranking</h3>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {[
-                { id: "dense", name: "Dense Cosine Similarity", desc: "Standard high-dimensional embedding distance." },
-                { id: "mmr", name: "Maximal Marginal Relevance (MMR)", desc: "Balances relevance and passage diversity." },
-                { id: "hybrid", name: "Hybrid (Dense + Keyword BM25)", desc: "Combined lexical and semantic score weighting." },
+                {
+                  id: "dense",
+                  name: "Dense cosine",
+                  desc: "Semantic similarity over dense vector embeddings",
+                },
+                {
+                  id: "mmr",
+                  name: "MMR diversity",
+                  desc: "Balances query relevance with passage diversity",
+                },
+                {
+                  id: "hybrid",
+                  name: "Hybrid (dense + BM25)",
+                  desc: "Combines lexical keyword matching with vector score",
+                },
               ].map((r) => (
-                <div
+                <button
                   key={r.id}
+                  type="button"
                   onClick={() => setRetrievalMode(r.id)}
-                  className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                  className={`p-4 rounded-xl border text-left transition-[background-color,border-color] duration-150 ${
                     retrievalMode === r.id
-                      ? "bg-cyan-50/70 dark:bg-slate-800/90 border-cyan-500/80 shadow-md shadow-cyan-500/10"
-                      : "bg-white dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700"
+                      ? "bg-accent-soft border-accent-border"
+                      : "bg-raised/30 border-hairline hover:border-hairline-strong hover:bg-raised/70"
                   }`}
                 >
-                  <span className="font-bold text-slate-900 dark:text-white text-xs block mb-1">{r.name}</span>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400">{r.desc}</p>
-                </div>
+                  <div className="text-[13px] font-medium text-ink mb-1">{r.name}</div>
+                  <p className="text-[12px] text-ink-muted">{r.desc}</p>
+                </button>
               ))}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-200 dark:border-slate-800">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-hairline">
               <div className="space-y-2">
-                <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
-                  Top-K Retrieved Passages: <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">{topK}</span>
-                </label>
+                <div className="flex items-center justify-between text-[13px]">
+                  <label htmlFor="top-k" className="text-ink-secondary">
+                    Top-K passages
+                  </label>
+                  <span className="font-mono text-[12px] tabular-nums text-accent">k={topK}</span>
+                </div>
                 <input
+                  id="top-k"
                   type="range"
                   min="1"
                   max="20"
                   value={topK}
                   onChange={(e) => setTopK(Number(e.target.value))}
-                  className="w-full accent-cyan-600 dark:accent-cyan-400"
+                  className="w-full"
                 />
               </div>
 
               {retrievalMode === "mmr" && (
                 <div className="space-y-2">
-                  <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
-                    MMR Diversity Lambda (λ): <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">{mmrDiversity}</span>
-                  </label>
+                  <div className="flex items-center justify-between text-[13px]">
+                    <label htmlFor="mmr-lambda" className="text-ink-secondary">
+                      Diversity lambda
+                    </label>
+                    <span className="font-mono text-[12px] tabular-nums text-accent">
+                      {mmrDiversity.toFixed(2)}
+                    </span>
+                  </div>
                   <input
+                    id="mmr-lambda"
                     type="range"
                     min="0"
                     max="1"
                     step="0.05"
                     value={mmrDiversity}
                     onChange={(e) => setMmrDiversity(Number(e.target.value))}
-                    className="w-full accent-cyan-600 dark:accent-cyan-400"
+                    className="w-full"
                   />
-                  <p className="text-[11px] text-slate-500">
-                    Higher λ prioritizes relevance; lower λ maximizes topic diversity.
+                  <p className="text-[12px] text-ink-muted">
+                    Higher values favor relevance; lower values widen passage diversity
                   </p>
                 </div>
               )}
             </div>
 
-            {/* Step 4 Footer Navigation */}
-            <div className="flex items-center justify-between pt-4 mt-2 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveStep(3);
-                  builderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back: Vector Index</span>
+            <div className="flex items-center justify-between pt-4 border-t border-hairline">
+              <button type="button" onClick={() => goToStep(3)} className="btn-secondary">
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
+                Vector index
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveStep(5);
-                  builderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center gap-2 shadow-sm transition-all active:scale-95"
-              >
-                <span>Next: Generator LLM</span>
-                <ArrowRight className="w-4 h-4" />
+              <button type="button" onClick={() => goToStep(5)} className="btn-primary">
+                Generator
+                <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Step 5: Generation */}
-      {activeStep === 5 && (
-        <div className="double-bezel">
-          <div className="double-bezel-inner p-6 space-y-5">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-              <MessageSquare className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
-              Generation Model & Citation Rubric
-            </h3>
+        {/* Step 5: Generation */}
+        {activeStep === 5 && (
+          <div className="surface-card p-6 space-y-5">
+            <h3 className="text-[15px] font-medium text-ink">Generator model and prompt</h3>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Generation LLM</label>
-                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono flex items-center gap-1 font-semibold">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                      Ready to use
-                    </span>
-                  </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="gen-model" className="text-[13px] text-ink-secondary block">
+                    Model
+                  </label>
                   <select
+                    id="gen-model"
                     value={generationModel}
                     onChange={(e) => setGenerationModel(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white shadow-sm"
+                    className="input-field w-full"
                   >
                     {generationCatalog
                       .filter((g) => !onlyAvailableModels || Boolean(g.is_available))
                       .map((g) => (
                         <option key={g.model_id} value={g.model_id}>
-                          {g.name} {Boolean(g.is_available) ? "● [Ready to use]" : "[Key required]"}
+                          {g.name} {Boolean(g.is_available) ? "(ready)" : "(key required)"}
                         </option>
                       ))}
                   </select>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">
-                    Temperature: <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">{temperature}</span>
-                  </label>
+                  <div className="flex items-center justify-between text-[13px]">
+                    <label htmlFor="gen-temp" className="text-ink-secondary">
+                      Temperature
+                    </label>
+                    <span className="font-mono text-[12px] tabular-nums text-accent">
+                      {temperature.toFixed(2)}
+                    </span>
+                  </div>
                   <input
+                    id="gen-temp"
                     type="range"
                     min="0.0"
                     max="1.0"
                     step="0.05"
                     value={temperature}
                     onChange={(e) => setTemperature(Number(e.target.value))}
-                    className="w-full accent-cyan-600 dark:accent-cyan-400"
+                    className="w-full"
                   />
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <label className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Citation System Instructions</label>
+              <div className="space-y-1.5">
+                <label htmlFor="sys-prompt" className="text-[13px] text-ink-secondary block">
+                  System prompt
+                </label>
                 <textarea
+                  id="sys-prompt"
                   rows={5}
                   value={systemPrompt}
                   onChange={(e) => setSystemPrompt(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-800 dark:text-slate-200 font-mono leading-relaxed shadow-sm"
+                  className="w-full rounded-lg bg-raised border border-hairline p-3 text-[12px] font-mono text-ink leading-relaxed focus:outline-none focus:border-accent focus:shadow-[0_0_0_1px_var(--accent)]"
                 />
               </div>
             </div>
 
-            {/* Step 5 Footer Navigation */}
-            <div className="flex items-center justify-between pt-4 mt-2 border-t border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveStep(4);
-                  builderSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-                className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                <span>Back: Retrieval Mode</span>
+            <div className="flex items-center justify-between pt-4 border-t border-hairline">
+              <button type="button" onClick={() => goToStep(4)} className="btn-secondary">
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
+                Retrieval
               </button>
-              <div className="text-xs font-semibold text-cyan-600 dark:text-cyan-400 flex items-center gap-1.5">
-                <span>All 5 steps configured</span>
-                <span className="text-slate-400">•</span>
-                <span>Review & save below ↓</span>
-              </div>
+              <span className="text-[12px] text-ink-muted">Save changes below</span>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Commit, Save & Delete Controls */}
-      <div className="p-5 rounded-2xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-            {selectedPipelineId
-              ? `Pipeline: "${name || activePipelineObj?.name || "Active Architecture"}"`
-              : "Save & Build New Pipeline"}
-          </h4>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {selectedPipelineId
-              ? "Update active parameters, rename architecture, or duplicate as a new version."
-              : "Review architecture settings then create and build vector embeddings across documents."}
-          </p>
-        </div>
+        {/* Persistent Save / Update Bar */}
+        <div className="surface-card p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[14px] font-medium text-ink truncate">
+              {selectedPipelineId
+                ? name || activePipelineObj?.name || "Active pipeline"
+                : "Save new pipeline"}
+            </div>
+            <div className="text-[12px] font-mono text-ink-muted mt-0.5 tabular-nums flex flex-wrap gap-2">
+              <span>{chunkingStrategy}</span>
+              <span>·</span>
+              <span>
+                {chunkSize}c / {chunkOverlap}o
+              </span>
+              <span>·</span>
+              <span>{embeddingModel.split("/").pop()}</span>
+              <span>·</span>
+              <span>
+                {vectorStore} ({retrievalMode}, k={topK})
+              </span>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          {selectedPipelineId && (
-            <>
-              {/* Option to Delete the pipeline */}
-              <button
-                onClick={() => {
-                  const p = pipelines.find((x) => x.id === selectedPipelineId);
-                  if (p) requestDeletePipeline(p);
-                }}
-                disabled={saving}
-                className="px-4 py-2.5 rounded-xl border border-rose-300 dark:border-rose-900/60 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-400 text-xs font-semibold transition-all flex items-center gap-2 active:scale-95"
-                title="Delete this pipeline architecture"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete Pipeline</span>
-              </button>
-
-              {/* Option to Save as a new copy */}
-              <button
-                onClick={() => openCreatePromptModal(true)}
-                disabled={saving}
-                className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold border border-slate-300 dark:border-slate-700/80 transition-all flex items-center gap-2 active:scale-95 shadow-sm"
-                title="Save current parameters as a new pipeline"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>Save as New Copy</span>
-              </button>
-            </>
-          )}
-
-          {/* Primary Save / Update Button */}
-          <button
-            onClick={() => {
-              if (selectedPipelineId) {
-                handleUpdateExistingPipeline();
-              } else {
-                openCreatePromptModal(false);
-              }
-            }}
-            disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold shadow-md shadow-cyan-500/20 transition-all flex items-center gap-2 disabled:opacity-50 active:scale-95"
-          >
-            <Zap className="w-4 h-4" />
-            {saving
-              ? "Re-indexing Documents..."
-              : selectedPipelineId
-              ? "Update Pipeline & Re-index"
-              : "Save & Build Index"}
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {selectedPipelineId && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const p = pipelines.find((x) => x.id === selectedPipelineId);
+                    if (p) requestDeletePipeline(p);
+                  }}
+                  disabled={saving}
+                  className="btn-danger-ghost"
+                >
+                  <Trash2 className="w-4 h-4" strokeWidth={1.5} />
+                  Delete
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openCreatePromptModal(true)}
+                  disabled={saving}
+                  className="btn-secondary"
+                >
+                  <Copy className="w-4 h-4 text-ink-muted" strokeWidth={1.5} />
+                  Save copy
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (selectedPipelineId) {
+                  handleUpdateExistingPipeline();
+                } else {
+                  openCreatePromptModal(false);
+                }
+              }}
+              disabled={saving}
+              className="btn-primary"
+            >
+              {saving ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" strokeWidth={1.5} />
+                  Indexing...
+                </>
+              ) : selectedPipelineId ? (
+                "Update and re-index"
+              ) : (
+                "Save and index"
+              )}
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Prompt to Give Pipeline Name Modal */}
+      {/* Name / Rename Modal */}
       {namePromptOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm p-4">
-          <div className="max-w-md w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-5">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-cyan-100 dark:bg-cyan-950/80 border border-cyan-300 dark:border-cyan-800/60 flex items-center justify-center text-cyan-600 dark:text-cyan-400 shrink-0">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    {isRenaming
-                      ? `Rename "${pipelineToRename?.name || name || "Pipeline"}"`
-                      : pendingSaveAsNew
-                      ? "Save as New Pipeline Copy"
-                      : "Name Your Pipeline"}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {isRenaming
-                      ? "Update title and notes for this architecture"
-                      : "Give your pipeline architecture a name to proceed"}
-                  </p>
-                </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4 animate-fade-in">
+          <div className="max-w-md w-full popover-panel p-6 space-y-5">
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-hairline">
+              <div>
+                <h2 className="text-[16px] font-medium text-ink">
+                  {isRenaming
+                    ? "Rename pipeline"
+                    : pendingSaveAsNew
+                    ? "Save copy"
+                    : "Name pipeline"}
+                </h2>
+                <p className="text-[13px] text-ink-muted mt-0.5">
+                  {isRenaming ? pipelineToRename?.name || name : "Provide a name to create the index"}
+                </p>
               </div>
-
               <button
+                type="button"
                 onClick={() => {
                   setNamePromptOpen(false);
                   setPipelineToRename(null);
                 }}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-raised transition-colors"
+                aria-label="Close modal"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
 
-            {/* Input fields */}
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-between">
-                  <span>Pipeline Name</span>
-                  <span className="text-cyan-600 dark:text-cyan-400 font-mono text-[10px]">* Required</span>
+                <label htmlFor="pipe-name" className="text-[13px] text-ink-secondary block">
+                  Name
                 </label>
                 <input
+                  id="pipe-name"
                   autoFocus
                   type="text"
                   value={promptName}
@@ -1231,56 +1147,44 @@ export const PipelineBuilderScreen: React.FC = () => {
                   onKeyDown={(e) => {
                     if (e.key === "Enter") handleConfirmPromptSave();
                   }}
-                  placeholder="e.g., Production Semantic Hybrid v2"
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-500 font-medium transition-all shadow-sm"
+                  placeholder="Semantic hybrid v2"
+                  className="input-field w-full"
                 />
                 {promptError && (
-                  <span className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1 mt-1 font-semibold">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    {promptError}
-                  </span>
+                  <p className="text-[12px] text-negative mt-1">{promptError}</p>
                 )}
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  Description & Notes (Optional)
+                <label htmlFor="pipe-desc" className="text-[13px] text-ink-secondary block">
+                  Notes (optional)
                 </label>
                 <input
+                  id="pipe-desc"
                   type="text"
                   value={promptDescription}
                   onChange={(e) => setPromptDescription(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") handleConfirmPromptSave();
                   }}
-                  placeholder="e.g., Optimized for dense technical doc retrieval"
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-800 dark:text-slate-300 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-500 transition-all shadow-sm"
+                  placeholder="Dense retrieval for technical docs"
+                  className="input-field w-full"
                 />
               </div>
 
-              {/* Configuration Summary Pill Preview */}
               {!isRenaming && (
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-400">
-                  <span className="text-[10px] uppercase font-mono text-slate-400 dark:text-slate-500 block font-semibold">
-                    Architecture Summary
-                  </span>
-                  <div className="flex flex-wrap gap-1.5 font-mono text-[10px]">
-                    <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                      {chunkingStrategy} ({chunkSize}c / {chunkOverlap}o)
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-cyan-50 dark:bg-slate-800 text-cyan-800 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800/40">
-                      {embeddingModel.split("/").pop()}
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-slate-800 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
-                      {vectorStore} ({retrievalMode}, k={topK})
-                    </span>
+                <div className="surface-raised p-3 text-[12px] font-mono text-ink-muted space-y-1 tabular-nums">
+                  <div className="text-ink-secondary">
+                    {chunkingStrategy} · {chunkSize}c / {chunkOverlap}o
+                  </div>
+                  <div>
+                    {embeddingModel.split("/").pop()} · {vectorStore} ({retrievalMode}, k={topK})
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Actions */}
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
               <button
                 type="button"
                 onClick={() => {
@@ -1288,7 +1192,7 @@ export const PipelineBuilderScreen: React.FC = () => {
                   setPipelineToRename(null);
                 }}
                 disabled={saving}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white text-xs font-semibold border border-slate-200 dark:border-slate-800 transition-all"
+                className="btn-secondary"
               >
                 Cancel
               </button>
@@ -1296,65 +1200,49 @@ export const PipelineBuilderScreen: React.FC = () => {
                 type="button"
                 onClick={handleConfirmPromptSave}
                 disabled={saving}
-                className="px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold shadow-md shadow-cyan-500/20 transition-all flex items-center gap-2 disabled:opacity-50 active:scale-95"
+                className="btn-primary"
               >
-                <Zap className="w-3.5 h-3.5" />
-                {saving
-                  ? "Saving & Building..."
-                  : isRenaming
-                  ? "Save Name"
-                  : "Create & Build Index"}
+                {saving ? "Saving..." : isRenaming ? "Save name" : "Create pipeline"}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Delete Pipeline Confirmation Modal */}
+      {/* Delete Pipeline Modal */}
       {deleteModalOpen && pipelineToDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm p-4">
-          <div className="max-w-md w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl p-6 space-y-5">
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/80 border border-rose-200 dark:border-rose-800/60 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4 animate-fade-in">
+          <div className="max-w-md w-full popover-panel p-6 space-y-5">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-negative shrink-0 mt-0.5" strokeWidth={1.5} />
               <div className="space-y-1">
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Delete Pipeline Architecture
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Are you sure you want to permanently delete{" "}
-                  <span className="font-semibold text-slate-900 dark:text-white font-mono">
-                    "{pipelineToDelete.name}"
-                  </span>
-                  ?
+                <h2 className="text-[16px] font-medium text-ink">Delete pipeline</h2>
+                <p className="text-[13px] text-ink-secondary leading-relaxed">
+                  Permanently remove{" "}
+                  <span className="font-mono text-ink">{pipelineToDelete.name}</span> and its
+                  linked evaluation runs. This cannot be undone.
                 </p>
               </div>
             </div>
-
-            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-              <span className="text-rose-600 dark:text-rose-400 font-bold block mb-0.5">Warning:</span>
-              This will delete the pipeline configuration and all its associated evaluation benchmark runs and scores. This operation cannot be undone.
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-hairline">
               <button
+                type="button"
                 onClick={() => {
                   setDeleteModalOpen(false);
                   setPipelineToDelete(null);
                 }}
                 disabled={deleting}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-slate-800 transition-all"
+                className="btn-secondary"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={confirmDeletePipeline}
                 disabled={deleting}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition-all flex items-center gap-2 shadow-md shadow-rose-600/30 disabled:opacity-50 active:scale-95"
+                className="btn-danger"
               >
-                <Trash2 className="w-3.5 h-3.5" />
-                {deleting ? "Deleting Pipeline..." : "Delete Pipeline"}
+                {deleting ? "Deleting..." : "Delete pipeline"}
               </button>
             </div>
           </div>
