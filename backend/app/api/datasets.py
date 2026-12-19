@@ -2,18 +2,21 @@ import json
 import csv
 import io
 from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 
+from backend.app.core.audit_logger import log_user_event
+from backend.app.core.auth import get_current_user
 from backend.app.core.database import (
     get_db,
     EvaluationDataset,
     EvaluationExample,
     DocumentChunk,
     EvaluationRun,
-    EvaluationScore
+    EvaluationScore,
+    User,
 )
 from backend.app.evaluation.synthetic_generator import SyntheticDatasetGenerator
 
@@ -47,7 +50,12 @@ class BatchDeleteDatasetsRequest(BaseModel):
     dataset_ids: List[str]
 
 @router.post("/generate")
-async def generate_dataset(payload: SyntheticGenRequest, db: AsyncSession = Depends(get_db)):
+async def generate_dataset(
+    payload: SyntheticGenRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     """
     Synthesizes grounded Q&A test datasets from uploaded documents across 10 archetypes.
     """
@@ -110,10 +118,25 @@ async def generate_dataset(payload: SyntheticGenRequest, db: AsyncSession = Depe
 
     await db.commit()
     await db.refresh(dataset)
+    await log_user_event(
+        db,
+        request,
+        event_type="dataset_generate",
+        user=current_user,
+        resource_type="dataset",
+        resource_id=dataset.id,
+        status_code=200,
+        details={"name": dataset.name, "example_count": len(raw_examples)},
+    )
     return {"dataset_id": dataset.id, "name": dataset.name, "example_count": len(raw_examples)}
 
 @router.post("")
-async def create_dataset(payload: DatasetCreateRequest, db: AsyncSession = Depends(get_db)):
+async def create_dataset(
+    payload: DatasetCreateRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     dataset = EvaluationDataset(
         name=payload.name,
         description=payload.description or "",
@@ -143,6 +166,16 @@ async def create_dataset(payload: DatasetCreateRequest, db: AsyncSession = Depen
 
     await db.commit()
     await db.refresh(dataset)
+    await log_user_event(
+        db,
+        request,
+        event_type="dataset_create",
+        user=current_user,
+        resource_type="dataset",
+        resource_id=dataset.id,
+        status_code=200,
+        details={"name": dataset.name, "example_count": len(payload.examples)},
+    )
     return dataset
 
 @router.get("")
@@ -224,13 +257,28 @@ async def update_example(dataset_id: str, example_id: str, payload: ExampleUpdat
     return {"message": "Example updated", "id": example_id}
 
 @router.post("/{dataset_id}/approve")
-async def approve_dataset(dataset_id: str, db: AsyncSession = Depends(get_db)):
+async def approve_dataset(
+    dataset_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     dataset = await db.get(EvaluationDataset, dataset_id)
     if not dataset:
         raise HTTPException(status_code=404, detail="Dataset not found")
         
     dataset.is_approved = True
     await db.commit()
+    await log_user_event(
+        db,
+        request,
+        event_type="dataset_approve",
+        user=current_user,
+        resource_type="dataset",
+        resource_id=dataset_id,
+        status_code=200,
+        details={"name": dataset.name},
+    )
     return {"message": "Dataset version approved", "id": dataset_id, "is_approved": True}
 
 @router.get("/{dataset_id}/export")
@@ -277,7 +325,12 @@ async def export_dataset(dataset_id: str, format: str = "json", db: AsyncSession
     return Response(content=json.dumps(data, indent=2), media_type="application/json", headers={"Content-Disposition": f"attachment; filename={dataset.name}.json"})
  
 @router.delete("/{dataset_id}")
-async def delete_dataset(dataset_id: str, db: AsyncSession = Depends(get_db)):
+async def delete_dataset(
+    dataset_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     """
     Permanently deletes an evaluation dataset, cascading to its examples,
     runs, and scores.
@@ -301,6 +354,17 @@ async def delete_dataset(dataset_id: str, db: AsyncSession = Depends(get_db)):
     await db.delete(dataset)
     await db.commit()
 
+    await log_user_event(
+        db,
+        request,
+        event_type="dataset_delete",
+        user=current_user,
+        resource_type="dataset",
+        resource_id=dataset_id,
+        status_code=200,
+        details={"name": dataset_name, "deleted_runs": len(runs)},
+    )
+
     return {
         "message": f"Dataset '{dataset_name}' successfully deleted",
         "id": dataset_id,
@@ -308,7 +372,12 @@ async def delete_dataset(dataset_id: str, db: AsyncSession = Depends(get_db)):
     }
 
 @router.post("/batch-delete")
-async def batch_delete_datasets(payload: BatchDeleteDatasetsRequest, db: AsyncSession = Depends(get_db)):
+async def batch_delete_datasets(
+    payload: BatchDeleteDatasetsRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     """
     Batch deletes multiple evaluation datasets in a single transaction.
     """
@@ -332,6 +401,15 @@ async def batch_delete_datasets(payload: BatchDeleteDatasetsRequest, db: AsyncSe
         deleted_ids.append(did)
 
     await db.commit()
+    await log_user_event(
+        db,
+        request,
+        event_type="dataset_batch_delete",
+        user=current_user,
+        resource_type="dataset",
+        status_code=200,
+        details={"deleted_count": len(deleted_ids)},
+    )
     return {
         "status": "success",
         "deleted_count": len(deleted_ids),

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Loader2 } from "lucide-react";
 import { Sidebar, ScreenId } from "./components/layout/Sidebar";
 import { Header } from "./components/layout/Header";
 import { DashboardScreen } from "./screens/DashboardScreen";
@@ -8,11 +9,15 @@ import { PlaygroundScreen } from "./screens/PlaygroundScreen";
 import { DatasetStudioScreen } from "./screens/DatasetStudioScreen";
 import { EvaluationsScreen } from "./screens/EvaluationsScreen";
 import { ExperimentsScreen } from "./screens/ExperimentsScreen";
+import { ActivityLogsScreen } from "./screens/ActivityLogsScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
+import { LoginScreen } from "./screens/LoginScreen";
 import { ThemeProvider } from "./context/ThemeContext";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { api } from "./services/api";
 
 function AppContent() {
+  const { user, isLoading, authRequired } = useAuth();
   const [activeScreen, setActiveScreen] = useState<ScreenId>("dashboard");
   const [indexedCount, setIndexedCount] = useState<number>(0);
   const [isBackendHealthy, setIsBackendHealthy] = useState<boolean>(true);
@@ -61,11 +66,14 @@ function AppContent() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  const canAccessApp = !authRequired || Boolean(user);
+
   useEffect(() => {
+    if (!canAccessApp) return;
     checkHealth();
     const interval = setInterval(checkHealth, 8000);
     return () => clearInterval(interval);
-  }, []);
+  }, [canAccessApp]);
 
   const checkHealth = async () => {
     try {
@@ -79,6 +87,21 @@ function AppContent() {
       setIsBackendHealthy(false);
     }
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-[100dvh] bg-canvas text-ink flex items-center justify-center">
+        <div className="flex items-center gap-2.5 text-[13px] text-ink-secondary">
+          <Loader2 className="w-4 h-4 animate-spin text-accent" />
+          <span>Checking session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!canAccessApp) {
+    return <LoginScreen />;
+  }
 
   return (
     <div className="flex flex-col h-[100dvh] overflow-hidden bg-canvas text-ink font-sans selection:bg-accent-soft selection:text-accent">
@@ -113,6 +136,7 @@ function AppContent() {
           {activeScreen === "datasets" && <DatasetStudioScreen />}
           {activeScreen === "evaluations" && <EvaluationsScreen />}
           {activeScreen === "experiments" && <ExperimentsScreen />}
+          {activeScreen === "activity-logs" && <ActivityLogsScreen />}
           {activeScreen === "settings" && <SettingsScreen />}
         </main>
       </div>
@@ -123,7 +147,9 @@ function AppContent() {
 export function App() {
   return (
     <ThemeProvider>
-      <AppContent />
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
     </ThemeProvider>
   );
 }

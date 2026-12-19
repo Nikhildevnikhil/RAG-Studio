@@ -1,7 +1,7 @@
 import os
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
-from typing import Optional
+from typing import List, Optional
 
 def is_valid_api_key(val: Optional[str]) -> bool:
     """
@@ -50,6 +50,35 @@ class Settings(BaseSettings):
     # Public Demo Mode & Rate Limiting
     DEMO_MODE: bool = False
     RATE_LIMIT_PER_MINUTE: int = 15
+
+    # Authentication & Session Settings
+    AUTH_REQUIRED: bool = True
+    SESSION_COOKIE_NAME: str = "rag_studio_session"
+    SESSION_EXPIRE_HOURS: int = 24
+    COOKIE_SECURE: bool = False
+    COOKIE_SAMESITE: str = "lax"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000"
+    FRONTEND_URL: str = "http://localhost:5173"
+    ADMIN_EMAIL: Optional[str] = None
+    AUTH_RATE_LIMIT_PER_MINUTE: int = 10
+
+    # Google OAuth 2.0 Settings
+    GOOGLE_OAUTH_CLIENT_ID: Optional[str] = None
+    GOOGLE_OAUTH_CLIENT_SECRET: Optional[str] = None
+    GOOGLE_OAUTH_REDIRECT_URI: str = "http://localhost:8000/api/v1/auth/google/callback"
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def google_oauth_enabled(self) -> bool:
+        return bool(
+            self.GOOGLE_OAUTH_CLIENT_ID
+            and self.GOOGLE_OAUTH_CLIENT_ID.strip()
+            and self.GOOGLE_OAUTH_CLIENT_SECRET
+            and self.GOOGLE_OAUTH_CLIENT_SECRET.strip()
+        )
     
     @model_validator(mode="after")
     def sanitize_keys(self) -> "Settings":

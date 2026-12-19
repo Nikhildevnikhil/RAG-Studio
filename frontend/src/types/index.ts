@@ -204,3 +204,68 @@ export interface QueryEvaluationResult {
   failure_tags: string[];
   latency_ms: number;
 }
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  full_name: string;
+  avatar_url?: string | null;
+  auth_provider: "local" | "google" | "both";
+  role: "user" | "admin";
+  is_active: boolean;
+  created_at?: string | null;
+  last_login_at?: string | null;
+}
+
+export interface AuthProviders {
+  local_enabled: boolean;
+  google_enabled: boolean;
+  auth_required: boolean;
+  demo_mode: boolean;
+}
+
+export interface ActivityLogItem {
+  id: string;
+  user_id?: string | null;
+  user_email?: string | null;
+  event_type: string;
+  resource_type?: string | null;
+  resource_id?: string | null;
+  method?: string | null;
+  path?: string | null;
+  status_code?: number | null;
+  ip_address?: string | null;
+  user_agent?: string | null;
+  details: Record<string, unknown>;
+  created_at?: string | null;
+}
+
+export interface ActivityLogSummary {
+  window_hours: number;
+  total_events: number;
+  login_success: number;
+  login_failed: number;
+  active_sessions: number;
+  is_admin_view: boolean;
+  event_breakdown: Array<{ event_type: string; count: number }>;
+}
+
+export interface ActivityLogPage {
+  items: ActivityLogItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  is_admin_view: boolean;
+}
+
+export interface ActivityLogQuery {
+  page?: number;
+  page_size?: number;
+  event_type?: string;
+  status_code?: number;
+  user_email?: string;
+  search?: string;
+  date_from?: string;
+  date_to?: string;
+}

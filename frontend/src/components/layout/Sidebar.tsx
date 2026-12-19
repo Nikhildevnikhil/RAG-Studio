@@ -8,6 +8,7 @@ import {
   Activity,
   GitCompare,
   Settings,
+  ScrollText,
   PanelLeftClose,
   PanelLeftOpen,
   X,
@@ -22,6 +23,7 @@ export type ScreenId =
   | "datasets"
   | "evaluations"
   | "experiments"
+  | "activity-logs"
   | "settings";
 
 interface SidebarProps {
@@ -59,6 +61,7 @@ const NAV_GROUPS: Array<{
   {
     label: "System",
     items: [
+      { id: "activity-logs", label: "Activity Logs", icon: ScrollText },
       { id: "settings", label: "Settings", icon: Settings },
     ],
   },

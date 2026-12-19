@@ -2,11 +2,13 @@ import json
 import time
 from datetime import datetime
 from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from backend.app.core.audit_logger import log_user_event
+from backend.app.core.auth import get_current_user
 from backend.app.core.database import (
     get_db,
     EvaluationRun,
@@ -14,7 +16,8 @@ from backend.app.core.database import (
     EvaluationDataset,
     EvaluationExample,
     PipelineConfig,
-    DocumentChunk
+    DocumentChunk,
+    User,
 )
 from backend.app.embeddings.registry import EmbeddingRegistry
 from backend.app.vectorstores.store import vector_store
@@ -32,7 +35,12 @@ class EvaluationRunRequest(BaseModel):
     enabled_judge_criteria: Optional[List[str]] = None
 
 @router.post("")
-async def start_evaluation_run(payload: EvaluationRunRequest, db: AsyncSession = Depends(get_db)):
+async def start_evaluation_run(
+    payload: EvaluationRunRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     """
     Executes full multi-tier evaluation pipeline across Top 10 Retrieval Metrics
     and 11 LLM-as-a-Judge criteria with per-query diagnostic tracing.
@@ -187,6 +195,23 @@ async def start_evaluation_run(payload: EvaluationRunRequest, db: AsyncSession =
 
     await db.commit()
     await db.refresh(run)
+
+    await log_user_event(
+        db,
+        request,
+        event_type="eval_run_start",
+        user=current_user,
+        resource_type="evaluation_run",
+        resource_id=run.id,
+        status_code=200,
+        details={
+            "name": run.name,
+            "pipeline_id": run.pipeline_id,
+            "dataset_id": run.dataset_id,
+            "total_queries": run.total_queries,
+            "overall_judge_score": macro_judge_avg,
+        },
+    )
 
     return {
         "id": run.id,

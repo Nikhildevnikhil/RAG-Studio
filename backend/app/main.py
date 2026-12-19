@@ -1,13 +1,16 @@
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
 from backend.app.core.config import settings
+from backend.app.core.auth import get_current_user
 from backend.app.core.database import init_db, AsyncSessionLocal, PipelineConfig, Document, DocumentChunk
+from backend.app.api.auth import router as auth_router
+from backend.app.api.activity_logs import router as activity_logs_router
 from backend.app.api.documents import router as documents_router
 from backend.app.api.pipelines import router as pipelines_router
 from backend.app.api.chat import router as chat_router
@@ -174,23 +177,28 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS configuration
+# CORS configuration (explicit origins required when allow_credentials=True)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Register API Routers
-app.include_router(documents_router, prefix=settings.API_V1_STR)
-app.include_router(pipelines_router, prefix=settings.API_V1_STR)
-app.include_router(chat_router, prefix=settings.API_V1_STR)
-app.include_router(datasets_router, prefix=settings.API_V1_STR)
-app.include_router(evaluations_router, prefix=settings.API_V1_STR)
-app.include_router(analytics_router, prefix=settings.API_V1_STR)
-app.include_router(settings_router, prefix=settings.API_V1_STR)
+# Register Auth & Activity Logs Routers
+app.include_router(auth_router, prefix=settings.API_V1_STR)
+app.include_router(activity_logs_router, prefix=settings.API_V1_STR, dependencies=[Depends(get_current_user)])
+
+# Register Protected API Routers
+protected_deps = [Depends(get_current_user)]
+app.include_router(documents_router, prefix=settings.API_V1_STR, dependencies=protected_deps)
+app.include_router(pipelines_router, prefix=settings.API_V1_STR, dependencies=protected_deps)
+app.include_router(chat_router, prefix=settings.API_V1_STR, dependencies=protected_deps)
+app.include_router(datasets_router, prefix=settings.API_V1_STR, dependencies=protected_deps)
+app.include_router(evaluations_router, prefix=settings.API_V1_STR, dependencies=protected_deps)
+app.include_router(analytics_router, prefix=settings.API_V1_STR, dependencies=protected_deps)
+app.include_router(settings_router, prefix=settings.API_V1_STR, dependencies=protected_deps)
 
 @app.get("/health")
 async def health_check():

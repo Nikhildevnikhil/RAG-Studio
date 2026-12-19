@@ -1,10 +1,12 @@
 import os
 from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, update
 
+from backend.app.core.audit_logger import log_user_event
+from backend.app.core.auth import get_current_user
 from backend.app.core.config import settings
 from backend.app.core.database import (
     get_db,
@@ -13,7 +15,8 @@ from backend.app.core.database import (
     DocumentChunk,
     EvaluationRun,
     EvaluationScore,
-    ChatMessage
+    ChatMessage,
+    User,
 )
 from backend.app.documents.parser import DocumentParser
 from backend.app.chunking.engine import ChunkingEngine
@@ -173,7 +176,12 @@ async def test_provider_connection(payload: Dict[str, Any]):
         }
 
 @router.post("/pipelines")
-async def create_pipeline(payload: PipelineCreateSchema, db: AsyncSession = Depends(get_db)):
+async def create_pipeline(
+    payload: PipelineCreateSchema,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     p_name = payload.name.strip() if payload.name else ""
     if not p_name:
         raise HTTPException(status_code=400, detail="Pipeline name cannot be empty.")
@@ -201,6 +209,16 @@ async def create_pipeline(payload: PipelineCreateSchema, db: AsyncSession = Depe
     db.add(pipeline)
     await db.commit()
     await db.refresh(pipeline)
+    await log_user_event(
+        db,
+        request,
+        event_type="pipeline_create",
+        user=current_user,
+        resource_type="pipeline",
+        resource_id=pipeline.id,
+        status_code=200,
+        details={"name": pipeline.name, "embedding_model": pipeline.embedding_model},
+    )
     return pipeline
 
 @router.get("/pipelines")
@@ -217,7 +235,13 @@ async def get_pipeline(pipeline_id: str, db: AsyncSession = Depends(get_db)):
     return pipeline
 
 @router.put("/pipelines/{pipeline_id}")
-async def update_pipeline(pipeline_id: str, payload: PipelineUpdateSchema, db: AsyncSession = Depends(get_db)):
+async def update_pipeline(
+    pipeline_id: str,
+    payload: PipelineUpdateSchema,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     pipeline = await db.get(PipelineConfig, pipeline_id)
     if not pipeline:
         raise HTTPException(status_code=404, detail="Pipeline not found")
@@ -234,10 +258,25 @@ async def update_pipeline(pipeline_id: str, payload: PipelineUpdateSchema, db: A
 
     await db.commit()
     await db.refresh(pipeline)
+    await log_user_event(
+        db,
+        request,
+        event_type="pipeline_update",
+        user=current_user,
+        resource_type="pipeline",
+        resource_id=pipeline.id,
+        status_code=200,
+        details={"name": pipeline.name, "updated_fields": list(data.keys())},
+    )
     return pipeline
 
 @router.delete("/pipelines/{pipeline_id}")
-async def delete_pipeline(pipeline_id: str, db: AsyncSession = Depends(get_db)):
+async def delete_pipeline(
+    pipeline_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     pipeline = await db.get(PipelineConfig, pipeline_id)
     if not pipeline:
         raise HTTPException(status_code=404, detail="Pipeline not found")
@@ -265,6 +304,17 @@ async def delete_pipeline(pipeline_id: str, db: AsyncSession = Depends(get_db)):
     await db.delete(pipeline)
     await db.commit()
 
+    await log_user_event(
+        db,
+        request,
+        event_type="pipeline_delete",
+        user=current_user,
+        resource_type="pipeline",
+        resource_id=pipeline_id,
+        status_code=200,
+        details={"name": p_name},
+    )
+
     return {
         "status": "success",
         "message": f"Pipeline '{p_name}' deleted successfully",
@@ -272,7 +322,12 @@ async def delete_pipeline(pipeline_id: str, db: AsyncSession = Depends(get_db)):
     }
 
 @router.post("/pipelines/batch-delete")
-async def batch_delete_pipelines(payload: BatchDeletePipelinesRequest, db: AsyncSession = Depends(get_db)):
+async def batch_delete_pipelines(
+    payload: BatchDeletePipelinesRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     deleted_ids = []
     for pid in payload.pipeline_ids:
         pipeline = await db.get(PipelineConfig, pid)
@@ -299,6 +354,15 @@ async def batch_delete_pipelines(payload: BatchDeletePipelinesRequest, db: Async
         deleted_ids.append(pid)
 
     await db.commit()
+    await log_user_event(
+        db,
+        request,
+        event_type="pipeline_batch_delete",
+        user=current_user,
+        resource_type="pipeline",
+        status_code=200,
+        details={"deleted_count": len(deleted_ids)},
+    )
     return {
         "status": "success",
         "deleted_count": len(deleted_ids),
@@ -344,7 +408,12 @@ async def preview_chunks(payload: PreviewChunkRequest, db: AsyncSession = Depend
     return ChunkingEngine.calculate_statistics(chunks)
 
 @router.post("/pipelines/{pipeline_id}/index")
-async def reindex_pipeline(pipeline_id: str, db: AsyncSession = Depends(get_db)):
+async def reindex_pipeline(
+    pipeline_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     """
     Rebuilds index using the selected pipeline configuration parameters.
     """
@@ -390,6 +459,17 @@ async def reindex_pipeline(pipeline_id: str, db: AsyncSession = Depends(get_db))
         ]
         vector_store.add_records(records)
         total_chunks_created += len(records)
+
+    await log_user_event(
+        db,
+        request,
+        event_type="pipeline_reindex",
+        user=current_user,
+        resource_type="pipeline",
+        resource_id=pipeline_id,
+        status_code=200,
+        details={"indexed_chunks": total_chunks_created, "indexed_documents": len(docs)},
+    )
         
     return {
         "status": "success",

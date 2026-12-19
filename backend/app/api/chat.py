@@ -7,7 +7,9 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
-from backend.app.core.database import get_db, ChatMessage, PipelineConfig
+from backend.app.core.audit_logger import log_user_event
+from backend.app.core.auth import get_current_user
+from backend.app.core.database import get_db, ChatMessage, PipelineConfig, User
 from backend.app.core.rate_limiter import rate_limiter
 from backend.app.embeddings.registry import EmbeddingRegistry
 from backend.app.vectorstores.store import vector_store
@@ -39,7 +41,12 @@ class RetrievalPreviewRequest(BaseModel):
     embedding_dimension: Optional[int] = None
 
 @router.post("/chat")
-async def handle_chat(payload: ChatRequest, request: Request, db: AsyncSession = Depends(get_db)):
+async def handle_chat(
+    payload: ChatRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     # Rate limiter protection for live demos
     rate_limiter.check(request)
     start_total = time.time()
@@ -133,6 +140,25 @@ async def handle_chat(payload: ChatRequest, request: Request, db: AsyncSession =
     )
     db.add(asst_msg)
     await db.commit()
+
+    await log_user_event(
+        db,
+        request,
+        event_type="chat_query",
+        user=current_user,
+        resource_type="conversation",
+        resource_id=conv_id,
+        status_code=200,
+        details={
+            "pipeline_id": payload.pipeline_id,
+            "query_length": len(payload.query or ""),
+            "retrieval_mode": mode,
+            "top_k": top_k,
+            "provider": gen_result.get("provider", provider_name or "auto"),
+            "model": gen_result.get("model", model_name),
+            "total_latency_ms": run_meta.get("total_latency_ms"),
+        },
+    )
 
     return {
         "conversation_id": conv_id,
@@ -236,19 +262,47 @@ async def list_conversations(db: AsyncSession = Depends(get_db)):
     return conversations
 
 @router.delete("/chat/conversations/{conversation_id}")
-async def delete_conversation(conversation_id: str, db: AsyncSession = Depends(get_db)):
+async def delete_conversation(
+    conversation_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     stmt = select(ChatMessage).where(ChatMessage.conversation_id == conversation_id)
     msgs = (await db.execute(stmt)).scalars().all()
     for m in msgs:
         await db.delete(m)
     await db.commit()
+    await log_user_event(
+        db,
+        request,
+        event_type="chat_conversation_delete",
+        user=current_user,
+        resource_type="conversation",
+        resource_id=conversation_id,
+        status_code=200,
+        details={"deleted_count": len(msgs)},
+    )
     return {"status": "deleted", "conversation_id": conversation_id, "deleted_count": len(msgs)}
 
 @router.delete("/chat/history")
-async def clear_all_chat_history(db: AsyncSession = Depends(get_db)):
+async def clear_all_chat_history(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     stmt = select(ChatMessage)
     msgs = (await db.execute(stmt)).scalars().all()
     for m in msgs:
         await db.delete(m)
     await db.commit()
+    await log_user_event(
+        db,
+        request,
+        event_type="chat_history_clear",
+        user=current_user,
+        resource_type="conversation",
+        status_code=200,
+        details={"deleted_count": len(msgs)},
+    )
     return {"status": "cleared", "deleted_count": len(msgs)}

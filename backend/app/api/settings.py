@@ -1,8 +1,12 @@
 import os
 from typing import Dict, Any, Optional, List
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+from backend.app.core.audit_logger import log_user_event
+from backend.app.core.auth import require_admin
 from backend.app.core.config import settings, is_valid_api_key
+from backend.app.core.database import User, get_db
 from backend.app.generation.provider_models import ProviderModelService, PROVIDER_MODELS_CACHE
 
 router = APIRouter(tags=["settings"])
@@ -130,7 +134,12 @@ async def get_settings():
     }
 
 @router.post("/settings")
-async def update_settings(payload: SettingsUpdateSchema):
+async def update_settings(
+    payload: SettingsUpdateSchema,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(require_admin),
+):
     provider_fields = [
         ("hf_key", "HUGGINGFACE_API_KEY"),
         ("openai_key", "OPENAI_API_KEY"),
@@ -181,6 +190,16 @@ async def update_settings(payload: SettingsUpdateSchema):
             update_env_file(env_updates)
         except Exception:
             pass
+
+    await log_user_event(
+        db,
+        request,
+        event_type="settings_update",
+        user=current_user,
+        resource_type="settings",
+        status_code=200,
+        details={"updated_keys": list(env_updates.keys())},
+    )
 
     return {
         "status": "success",

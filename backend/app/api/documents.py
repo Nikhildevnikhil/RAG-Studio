@@ -1,12 +1,14 @@
 import os
 import shutil
 from typing import List, Optional
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
 
+from backend.app.core.audit_logger import log_user_event
+from backend.app.core.auth import get_current_user
 from backend.app.core.config import settings
-from backend.app.core.database import get_db, Document, DocumentChunk, PipelineConfig
+from backend.app.core.database import get_db, Document, DocumentChunk, PipelineConfig, User
 from backend.app.documents.parser import DocumentParser
 from backend.app.chunking.engine import ChunkingEngine
 from backend.app.embeddings.registry import EmbeddingRegistry
@@ -16,8 +18,10 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 
 @router.post("/upload")
 async def upload_documents(
+    request: Request,
     files: List[UploadFile] = File(...),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
 ):
     """
     Handles multi-file document upload, SHA256 duplicate detection, parsing, and auto-indexing.
@@ -156,6 +160,17 @@ async def upload_documents(
             "is_duplicate": False
         })
         
+        await log_user_event(
+            db,
+            request,
+            event_type="document_upload",
+            user=current_user,
+            resource_type="document",
+            resource_id=doc.id,
+            status_code=200,
+            details={"file_name": doc.file_name, "status": doc.processing_status, "file_size": file_size},
+        )
+        
     return {"uploaded": created_docs, "total": len(created_docs)}
 
 @router.get("")
@@ -222,13 +237,20 @@ async def get_document_preview(doc_id: str, db: AsyncSession = Depends(get_db)):
     }
 
 @router.delete("/{doc_id}")
-async def delete_document(doc_id: str, db: AsyncSession = Depends(get_db)):
+async def delete_document(
+    doc_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     doc = await db.get(Document, doc_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
 
     if settings.DEMO_MODE and "handbook" in doc.file_name.lower():
         raise HTTPException(status_code=403, detail="The baseline demo handbook is protected from deletion in Demo Mode.")
+
+    doc_name = doc.file_name
         
     # Remove from storage if exists
     if os.path.exists(doc.storage_path):
@@ -245,6 +267,17 @@ async def delete_document(doc_id: str, db: AsyncSession = Depends(get_db)):
     # Remove vector embeddings from Chroma DB and in-memory index
     deleted_vectors = vector_store.delete_document(doc_id)
 
+    await log_user_event(
+        db,
+        request,
+        event_type="document_delete",
+        user=current_user,
+        resource_type="document",
+        resource_id=doc_id,
+        status_code=200,
+        details={"file_name": doc_name, "deleted_vectors": deleted_vectors},
+    )
+
     return {
         "message": "Document deleted successfully",
         "id": doc_id,
@@ -252,7 +285,12 @@ async def delete_document(doc_id: str, db: AsyncSession = Depends(get_db)):
     }
 
 @router.post("/{doc_id}/reindex")
-async def reindex_document(doc_id: str, db: AsyncSession = Depends(get_db)):
+async def reindex_document(
+    doc_id: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    current_user: Optional[User] = Depends(get_current_user),
+):
     doc = await db.get(Document, doc_id)
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
@@ -286,6 +324,17 @@ async def reindex_document(doc_id: str, db: AsyncSession = Depends(get_db)):
         for c, v in zip(chunks, vectors)
     ]
     vector_store.add_records(records)
+
+    await log_user_event(
+        db,
+        request,
+        event_type="document_reindex",
+        user=current_user,
+        resource_type="document",
+        resource_id=doc_id,
+        status_code=200,
+        details={"file_name": doc.file_name, "reindexed_chunks": len(records)},
+    )
     
     return {
         "status": "success",
